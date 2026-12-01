@@ -4,16 +4,19 @@ type Question = {
   answer: string;
 };
 
+const API_URL = import.meta.env.VITE_API_URL ?? '';
+
 const health = document.querySelector('#health')!;
 const form = document.querySelector('form')!;
 const list = document.querySelector('#questions')!;
 
 async function refresh() {
-  const status = await fetch('/api/health').then((r) => r.json());
+  const status = await fetch(`${API_URL}/api/health`).then((r) => r.json());
+
   health.textContent = `API OK · ${status.db}`;
 
-  const questions: Question[] = await fetch('/api/questions').then((r) =>
-    r.json(),
+  const questions: Question[] = await fetch(`${API_URL}/api/questions`).then(
+    (r) => r.json(),
   );
 
   list.replaceChildren(
@@ -30,13 +33,16 @@ form.addEventListener('submit', async (event) => {
 
   const question = new FormData(form).get('question');
 
-  await fetch('/api/questions', {
+  await fetch(`${API_URL}/api/questions`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+    },
     body: JSON.stringify({ question }),
   });
 
   form.reset();
+
   await refresh();
 });
 
