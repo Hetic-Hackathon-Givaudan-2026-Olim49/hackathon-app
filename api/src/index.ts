@@ -104,6 +104,15 @@ function fallback(question: string): string {
 }
 
 async function ask(question: string): Promise<string> {
+  const cached = await db.query(
+    'SELECT answer FROM cached_answers WHERE question = $1',
+    [question],
+  );
+
+  if (cached.rows.length > 0) {
+    return `[CACHE IA]\n${cached.rows[0].answer}`;
+  }
+
   if (!DATA_API_URL) {
     return fallback(question);
   }
