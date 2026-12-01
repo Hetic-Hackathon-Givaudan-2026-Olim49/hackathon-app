@@ -15,9 +15,9 @@ async function refresh() {
 
   health.textContent = `API OK · ${status.db}`;
 
-  const questions: Question[] = await fetch(
-    `${API_URL}/api/questions`,
-  ).then((r) => r.json());
+  const questions: Question[] = await fetch(`${API_URL}/api/questions`).then(
+    (r) => r.json(),
+  );
 
   list.replaceChildren(
     ...questions.map((q) => {
@@ -47,4 +47,3 @@ form.addEventListener('submit', async (event) => {
 });
 
 refresh();
-
