@@ -39,3 +39,307 @@ paths:
           description: Requête invalide.
         '500':
           description: Erreur lors de la génération de la synthèse.
+
+  # Relais vers l'API Data « Veille par impact » (équipe Data/IA, version 2.0.0).
+  # Les corps et réponses sont transmis tels quels : leur format détaillé est décrit
+  # dans la documentation de l'API Data (API.md, openapi.json de l'équipe Data).
+  # Erreurs propres au relais : 503 si DATA_API_URL n'est pas configurée, 502 si l'API
+  # Data est injoignable. Les routes /admin de l'API Data ne sont jamais relayées.
+
+  /api/veille/profiles:
+    get:
+      summary: Lister les profils de ciblage
+      operationId: listerProfils
+      responses:
+        '200':
+          description: Liste de ProfilCiblage (API Data).
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ProfilCiblage'
+        '502':
+          $ref: '#/components/responses/DataInjoignable'
+        '503':
+          $ref: '#/components/responses/DataNonConfiguree'
+    post:
+      summary: Créer un profil de ciblage
+      operationId: creerProfil
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfilCiblageEntree'
+      responses:
+        '201':
+          description: Profil créé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfilCiblage'
+        '422':
+          description: Requête invalide.
+        '502':
+          $ref: '#/components/responses/DataInjoignable'
+        '503':
+          $ref: '#/components/responses/DataNonConfiguree'
+
+  /api/veille/profiles/{profilId}:
+    put:
+      summary: Remplacer un profil de ciblage
+      operationId: remplacerProfil
+      parameters:
+        - name: profilId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfilCiblageEntree'
+      responses:
+        '200':
+          description: Profil remplacé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfilCiblage'
+        '404':
+          description: Profil inconnu.
+        '422':
+          description: Requête invalide.
+        '502':
+          $ref: '#/components/responses/DataInjoignable'
+        '503':
+          $ref: '#/components/responses/DataNonConfiguree'
+
+  /api/veille/report:
+    get:
+      summary: Lire le rapport (fiches d'opportunité) d'un profil
+      operationId: lireRapport
+      parameters:
+        - name: profil_id
+          in: query
+          schema:
+            type: string
+        - name: debut
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: fin
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: limite
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1000
+        - name: dummy
+          in: query
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: ReportResponse de l'API Data.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - mode
+                  - fiches
+                properties:
+                  mode:
+                    type: string
+                    enum: [live, demo, dummy]
+                  articles_en_attente:
+                    type: integer
+                  fiches:
+                    type: array
+                    items:
+                      type: object
+                      description: FicheOpportunite (API Data).
+        '404':
+          description: Profil inconnu.
+        '422':
+          description: Date invalide.
+        '502':
+          $ref: '#/components/responses/DataInjoignable'
+        '503':
+          $ref: '#/components/responses/DataNonConfiguree'
+
+  /api/veille/opportunities/{ficheId}/feedback:
+    post:
+      summary: Donner son avis sur une fiche (retenue = utile, écartée = pas utile)
+      operationId: donnerAvis
+      parameters:
+        - name: ficheId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - utile
+              properties:
+                utile:
+                  type: boolean
+                commentaire:
+                  type: [string, 'null']
+                  maxLength: 1000
+                profil_id:
+                  type: [string, 'null']
+      responses:
+        '201':
+          description: Avis enregistré.
+        '404':
+          description: Fiche ou profil inconnus.
+        '409':
+          description: Mode démo de l'API Data, avis non enregistré.
+        '502':
+          $ref: '#/components/responses/DataInjoignable'
+        '503':
+          $ref: '#/components/responses/DataNonConfiguree'
+
+  /api/veille/opportunities/{ficheId}/doublon:
+    post:
+      summary: Signaler que deux fiches décrivent la même nouvelle
+      operationId: signalerDoublon
+      parameters:
+        - name: ficheId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - fiche_id
+              properties:
+                fiche_id:
+                  type: string
+                  description: L'autre fiche (d'un article différent).
+      responses:
+        '201':
+          description: Doublon enregistré.
+        '404':
+          description: Une des fiches est inconnue.
+        '422':
+          description: Les deux fiches viennent du même article.
+        '502':
+          $ref: '#/components/responses/DataInjoignable'
+        '503':
+          $ref: '#/components/responses/DataNonConfiguree'
+
+  /api/veille/analyze:
+    post:
+      summary: Analyser un article à la demande (jusqu'à quelques minutes)
+      operationId: analyserArticle
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - url
+              properties:
+                url:
+                  type: string
+                  format: uri
+      responses:
+        '200':
+          description: AnalyzeResponse de l'API Data (actualite, filtre, fiches).
+        '404':
+          description: Mode démo, URL hors du jeu figé.
+        '422':
+          description: Requête invalide.
+        '502':
+          description: Page, LLM ou embeddings indisponibles, ou API Data injoignable.
+        '503':
+          $ref: '#/components/responses/DataNonConfiguree'
+
+components:
+  schemas:
+    ProfilCiblageEntree:
+      type: object
+      required:
+        - nom
+      properties:
+        nom:
+          type: string
+          minLength: 1
+          maxLength: 80
+        familles:
+          type: array
+          items:
+            type: string
+            enum:
+              - reglementation_sensorielle
+              - matieres_premieres_aromatiques
+              - tendances_gout_odorat
+              - mouvements_entreprises_ff
+        types_opportunite:
+          type: array
+          items:
+            type: string
+            enum:
+              - reformulation
+              - lancement
+              - substitution_ingredient
+              - expansion_geographique
+        divisions:
+          type: array
+          items:
+            type: string
+            enum:
+              - Taste & Wellbeing
+              - Fragrance & Beauty
+        actif:
+          type: boolean
+    ProfilCiblage:
+      allOf:
+        - $ref: '#/components/schemas/ProfilCiblageEntree'
+        - type: object
+          required:
+            - id
+          properties:
+            id:
+              type: string
+  responses:
+    DataInjoignable:
+      description: API Data injoignable.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              detail:
+                type: string
+    DataNonConfiguree:
+      description: DATA_API_URL n'est pas configurée sur l'API.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              detail:
+                type: string

@@ -23,7 +23,7 @@ const app = express();
 app.use((_req, res, next) => {
   res.header('Access-Control-Allow-Origin', '*');
   res.header('Access-Control-Allow-Headers', '*');
-  res.header('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
+  res.header('Access-Control-Allow-Methods', 'GET,POST,PUT,OPTIONS');
 
   if (_req.method === 'OPTIONS') {
     res.sendStatus(204);
@@ -71,6 +71,95 @@ app.post('/api/questions', async (req, res) => {
 
   res.status(201).json(rows[0]);
 });
+
+// Relais vers l'API Data « Veille par impact » (équipe Data/IA).
+// Seules les routes de la plateforme des commerciaux sont relayées, jamais /admin.
+
+const DELAI_DATA_MS = 20_000;
+// L'analyse ponctuelle peut prendre plusieurs minutes avec un LLM
+const DELAI_ANALYSE_MS = 240_000;
+const PARAMETRES_RAPPORT = ['profil_id', 'debut', 'fin', 'limite', 'dummy'];
+
+async function relayer(
+  res: express.Response,
+  chemin: string,
+  options: { methode?: string; corps?: unknown; delai?: number } = {},
+) {
+  if (!DATA_API_URL) {
+    res.status(503).json({ detail: 'API Data non configurée (DATA_API_URL).' });
+    return;
+  }
+
+  try {
+    const reponse = await fetch(`${DATA_API_URL.replace(/\/$/, '')}${chemin}`, {
+      method: options.methode ?? 'GET',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        // Sans cet en-tête, ngrok renvoie une page HTML d'avertissement
+        'ngrok-skip-browser-warning': '1',
+      },
+      body:
+        options.corps === undefined ? undefined : JSON.stringify(options.corps),
+      signal: AbortSignal.timeout(options.delai ?? DELAI_DATA_MS),
+    });
+    const texte = await reponse.text();
+    res
+      .status(reponse.status)
+      .type(reponse.headers.get('content-type') ?? 'application/json')
+      .send(texte);
+  } catch (error) {
+    console.error('API Data injoignable :', error);
+    res.status(502).json({ detail: 'API Data injoignable.' });
+  }
+}
+
+const idChemin = (id: string) => encodeURIComponent(id);
+
+app.get('/api/veille/profiles', (_req, res) => relayer(res, '/profiles'));
+
+app.post('/api/veille/profiles', (req, res) =>
+  relayer(res, '/profiles', { methode: 'POST', corps: req.body }),
+);
+
+app.put('/api/veille/profiles/:id', (req, res) =>
+  relayer(res, `/profiles/${idChemin(req.params.id)}`, {
+    methode: 'PUT',
+    corps: req.body,
+  }),
+);
+
+app.get('/api/veille/report', (req, res) => {
+  const parametres = new URLSearchParams();
+  for (const nom of PARAMETRES_RAPPORT) {
+    const valeur = req.query[nom];
+    if (typeof valeur === 'string') parametres.set(nom, valeur);
+  }
+  const requete = parametres.toString();
+  return relayer(res, `/report${requete ? `?${requete}` : ''}`);
+});
+
+app.post('/api/veille/opportunities/:id/feedback', (req, res) =>
+  relayer(res, `/opportunities/${idChemin(req.params.id)}/feedback`, {
+    methode: 'POST',
+    corps: req.body,
+  }),
+);
+
+app.post('/api/veille/opportunities/:id/doublon', (req, res) =>
+  relayer(res, `/opportunities/${idChemin(req.params.id)}/doublon`, {
+    methode: 'POST',
+    corps: req.body,
+  }),
+);
+
+app.post('/api/veille/analyze', (req, res) =>
+  relayer(res, '/analyze', {
+    methode: 'POST',
+    corps: req.body,
+    delai: DELAI_ANALYSE_MS,
+  }),
+);
 
 type DataOpportunity = {
   entreprise?: string;
