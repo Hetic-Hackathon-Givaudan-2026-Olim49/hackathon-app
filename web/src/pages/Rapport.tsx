@@ -1,16 +1,48 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Badge, NatureLabel } from '../components/Badges';
-import { EntreprisesRapprochees } from '../components/EntreprisesRapprochees';
 import { Chevron, IconeCheck } from '../components/Icones';
 import { Pertinence } from '../components/Pertinence';
-import { TicketOpportunite } from '../components/TicketOpportunite';
-import { actualiteId, labels, sendFeedback, type Fiche } from '../data/api';
+import {
+  RelatedCompaniesOrbit,
+  type RelatedCompany,
+} from '../components/orbite/RelatedCompaniesOrbit';
+import { Ticket } from '../components/ticket/Ticket';
+import {
+  actualiteId,
+  entrepriseId,
+  labels,
+  reportDuplicate,
+  type Fiche,
+} from '../data/api';
 import { formatDate } from '../format';
+import { useDecisions } from '../hooks/useDecisions';
+import { usePrefersReducedMotion } from '../hooks/useMediaQuery';
 import type { EtatRapport } from '../hooks/useRapport';
 import { naviguer } from '../router';
-import { retenir } from '../storage/historique';
+import {
+  idTicket,
+  ouvrirPuisReperer,
+  reperTicket,
+  ticketDuHash,
+} from '../tickets';
 
-const DUREE_ANNULATION_MS = 5000;
+const DUREE_MESSAGE_MS = 5000;
+
+function versEntreprise(fiche: Fiche): RelatedCompany {
+  return {
+    id: entrepriseId(fiche),
+    name: fiche.entreprise.nom,
+    cited: fiche.citee,
+    score: fiche.score_rattachement ?? 0,
+    reason: fiche.entreprise.raison,
+    segment: fiche.entreprise.categories
+      .map(
+        (code) =>
+          labels.categories[code as keyof typeof labels.categories] ?? code,
+      )
+      .join(', '),
+  };
+}
 
 function RetourRapports() {
   return (
@@ -45,10 +77,12 @@ export function Rapport({
   id,
   entete,
   etat,
+  onRecharger,
 }: {
   id: string;
   entete: ReactNode;
   etat: EtatRapport;
+  onRecharger: () => void;
 }) {
   if (etat.statut !== 'pret') {
     return (
@@ -56,13 +90,24 @@ export function Rapport({
         {entete}
         <main className="page analysis-page">
           <RetourRapports />
-          <div className="reports-state">
-            <h2>
-              {etat.statut === 'erreur'
-                ? 'Impossible de charger le rapport.'
-                : 'Chargement du rapport…'}
-            </h2>
-          </div>
+          {etat.statut === 'erreur' ? (
+            <div className="reports-state" role="alert">
+              <h2>Impossible de charger le rapport.</h2>
+              <button className="tk-bouton is-ecarter" onClick={onRecharger}>
+                Réessayer
+              </button>
+            </div>
+          ) : (
+            <div className="tk-liste" aria-busy="true">
+              {[0, 1, 2].map((item) => (
+                <div className="tk tk-squelette" key={item}>
+                  <i />
+                  <i />
+                  <i />
+                </div>
+              ))}
+            </div>
+          )}
         </main>
       </div>
     );
@@ -86,60 +131,70 @@ export function Rapport({
     );
   }
 
-  return <ContenuRapport key={id} fiches={fiches} entete={entete} />;
+  return <ContenuRapport key={id} id={id} fiches={fiches} entete={entete} />;
 }
 
 function ContenuRapport({
+  id,
   fiches,
   entete,
 }: {
+  id: string;
   fiches: Fiche[];
   entete: ReactNode;
 }) {
-  const [ecartees, setEcartees] = useState<string[]>([]);
-  const [retenues, setRetenues] = useState<string[]>([]);
-  const [annulable, setAnnulable] = useState<string | null>(null);
+  const reduit = usePrefersReducedMotion();
+  // Entreprise ciblée par un lien partagé (#ticket-{id}) à l'ouverture
+  const [cibleInitiale] = useState(() => {
+    const cible = ticketDuHash();
+    return fiches.some((fiche) => entrepriseId(fiche) === cible) ? cible : null;
+  });
+  const [demandes, setDemandes] = useState<Record<string, number>>(() =>
+    cibleInitiale ? { [cibleInitiale]: 1 } : {},
+  );
+  const [message, setMessage] = useState<string | null>(null);
   const [groupeOuvert, setGroupeOuvert] = useState(false);
-  const minuteur = useRef<number | null>(null);
+  const decisions = useDecisions({ onMessage: setMessage });
+  const { annulable } = decisions;
+  // Seul le premier ticket est déplié à l'ouverture de la page
+  const [premierOuvert] = useState(() => fiches[0].id);
   const actualite = fiches[0];
   const visibles = fiches.filter(
-    (fiche) => !ecartees.includes(fiche.id) && !retenues.includes(fiche.id),
+    (fiche) =>
+      !decisions.estEcartee(fiche.id) && !decisions.estRetenue(fiche.id),
   );
-  const traitees = ecartees.length + retenues.length;
 
-  // L'écart n'est envoyé qu'une fois le délai d'annulation passé
-  const confirmerEcart = (ficheId: string) => {
-    void sendFeedback(ficheId, 'ecartee');
-    setAnnulable(null);
+  // Redirection d'une entreprise du schéma vers son ticket
+  const ouvrirTicket = (companyId: string) => {
+    const fiche = fiches.find((f) => entrepriseId(f) === companyId);
+    if (!fiche) return;
+
+    if (decisions.estRetenue(fiche.id)) {
+      naviguer(`/historique?ticket=${encodeURIComponent(companyId)}`);
+      return;
+    }
+    if (decisions.estEcartee(fiche.id)) {
+      setMessage('Opportunité déjà écartée');
+      return;
+    }
+
+    setDemandes((d) => ({ ...d, [companyId]: (d[companyId] ?? 0) + 1 }));
+    window.history.replaceState(null, '', `#${idTicket(companyId)}`);
+    // Laisse le ticket se déplier avant de défiler
+    ouvrirPuisReperer(companyId, reduit);
   };
 
-  const ecarter = (ficheId: string) => {
-    if (minuteur.current) window.clearTimeout(minuteur.current);
-    if (annulable) confirmerEcart(annulable);
-    setEcartees((ids) => [...ids, ficheId]);
-    setAnnulable(ficheId);
-    minuteur.current = window.setTimeout(
-      () => confirmerEcart(ficheId),
-      DUREE_ANNULATION_MS,
-    );
-  };
+  useEffect(() => {
+    if (!cibleInitiale) return;
+    const timer = window.setTimeout(() => reperTicket(cibleInitiale, true), 50);
+    return () => window.clearTimeout(timer);
+  }, [cibleInitiale]);
 
-  const annuler = () => {
-    if (minuteur.current) window.clearTimeout(minuteur.current);
-    setEcartees((ids) => ids.filter((ficheId) => ficheId !== annulable));
-    setAnnulable(null);
-  };
-
-  // En quittant la page, l'écart en attente devient définitif
-  const enAttente = useRef<string | null>(null);
-  enAttente.current = annulable;
-  useEffect(
-    () => () => {
-      if (minuteur.current) window.clearTimeout(minuteur.current);
-      if (enAttente.current) void sendFeedback(enAttente.current, 'ecartee');
-    },
-    [],
-  );
+  useEffect(() => {
+    if (!message) return;
+    const timer = window.setTimeout(() => setMessage(null), DUREE_MESSAGE_MS);
+    return () => window.clearTimeout(timer);
+  }, [message]);
 
   return (
     <div className="screen-enter">
@@ -204,54 +259,71 @@ function ContenuRapport({
             )}
           </section>
         )}
-        <EntreprisesRapprochees
-          fiches={fiches}
-          onSelect={(ficheId) =>
-            document
-              .getElementById(`opp-${ficheId}`)
-              ?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        <RelatedCompaniesOrbit
+          reportId={id}
+          signalLabel={
+            actualite.chaine_impact[0]?.fait ?? actualite.signal.titre
           }
+          companies={fiches.map(versEntreprise)}
+          onCompanySelect={ouvrirTicket}
+          onShowAll={() =>
+            document
+              .querySelector('.opportunities-section')
+              ?.scrollIntoView({ behavior: reduit ? 'auto' : 'smooth' })
+          }
+          skipReveal={cibleInitiale !== null}
         />
-        <section className="opportunities-section">
-          <div className="opportunities-heading">
+        <section className="opportunities-section tk-section-rapport">
+          <div className="tk-section-entete">
             <div>
-              <span className="eyebrow">Fiches d’opportunité</span>
               <h2>Opportunités à examiner</h2>
+              <p>
+                Ce sont des pistes, pas des certitudes : l’IA propose, vous
+                décidez.
+              </p>
             </div>
-            <div className="progress-count">
-              <span>Traitées</span>
-              <strong>
-                {traitees} <i>/</i> {fiches.length}
-              </strong>
+            <span className="tk-a-traiter" role="status">
+              À traiter {visibles.length} / {fiches.length}
+            </span>
+          </div>
+          {visibles.length > 0 ? (
+            <div className="tk-liste">
+              {visibles.map((fiche) => (
+                <Ticket
+                  key={fiche.id}
+                  scope="report"
+                  fiche={fiche}
+                  initiallyOpen={fiche.id === premierOuvert}
+                  retour={fiche.id === decisions.restauree}
+                  demandeOuverture={demandes[entrepriseId(fiche)] ?? 0}
+                  onArrivee={() => decisions.enregistrerRetenue(fiche)}
+                  onRetenu={() => decisions.marquerRetenue(fiche.id)}
+                  onEcarte={() => decisions.ecarter(fiche.id)}
+                  onDoublon={() =>
+                    reportDuplicate(fiche.id).then(
+                      () => setMessage('Merci : le doublon est signalé.'),
+                      () => setMessage('Avis non enregistré en démonstration'),
+                    )
+                  }
+                />
+              ))}
             </div>
-          </div>
-          <div className="opportunity-list">
-            {visibles.map((fiche, index) => (
-              <TicketOpportunite
-                key={fiche.id}
-                fiche={fiche}
-                initiallyOpen={index === 0}
-                onRetenir={() => {
-                  setRetenues((ids) => [...ids, fiche.id]);
-                  retenir(fiche);
-                  void sendFeedback(fiche.id, 'retenue');
-                }}
-                onEcarter={() => ecarter(fiche.id)}
-              />
-            ))}
-          </div>
-          {traitees === fiches.length && (
-            <aside className="completion-banner simple-completion">
-              <span className="completion-icon">
+          ) : (
+            <div className="tk tk-termine">
+              <span className="tk-termine-icone" aria-hidden="true">
                 <IconeCheck />
               </span>
-              <div>
-                <h3>
-                  Toutes les opportunités de cette actualité sont traitées
-                </h3>
-                <RetourRapports />
-              </div>
-            </aside>
+              <h3>Toutes les opportunités de cette actualité sont traitées</h3>
+              <p>
+                Celles que vous avez retenues vous attendent dans l’Historique.
+              </p>
+              <button
+                className="tk-bouton is-ecarter"
+                onClick={() => naviguer('/rapports')}
+              >
+                ← Mes rapports
+              </button>
+            </div>
           )}
         </section>
         <footer className="disclaimer">
@@ -260,11 +332,17 @@ function ContenuRapport({
           contacter un client.
         </footer>
       </main>
-      {annulable && (
-        <div className="toast">
-          Opportunité écartée <span>·</span>{' '}
-          <button onClick={annuler}>Annuler</button>
+      {annulable ? (
+        <div className="tk-message" role="status" key={annulable}>
+          Opportunité écartée ·{' '}
+          <button onClick={decisions.annuler}>Annuler</button>
         </div>
+      ) : (
+        message && (
+          <div className="tk-message" role="status" key={message}>
+            {message}
+          </div>
+        )
       )}
     </div>
   );

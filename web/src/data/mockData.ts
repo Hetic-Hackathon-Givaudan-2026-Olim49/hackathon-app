@@ -1,84 +1,7 @@
 // Jeu de démonstration au format de l'API (type Fiche).
 // Marques, médias et URL sont fictifs (domaines en .example).
 
-export type Famille =
-  | 'reglementation_sensorielle'
-  | 'matieres_premieres_aromatiques'
-  | 'tendances_gout_odorat'
-  | 'mouvements_entreprises_ff';
-
-export type TypeOpportunite =
-  | 'reformulation'
-  | 'lancement'
-  | 'substitution_ingredient'
-  | 'expansion_geographique';
-
-export type Division = 'Taste & Wellbeing' | 'Fragrance & Beauty';
-export type Confiance = 'élevé' | 'moyen' | 'spéculatif' | 'inconnu';
-
-export type Fiche = {
-  id: string;
-  signal: { titre: string; media: string; date: string; url: string };
-  famille: Famille;
-  score_filtre: number;
-  ce_que_ca_implique: string;
-  faits: { enonce: string; citation: string; source_url: string }[];
-  chaine_impact: {
-    fait: string;
-    consequence: string;
-    impact_sensoriel: string;
-  }[];
-  entreprise: {
-    nom: string;
-    raison: string;
-    source: string;
-    categories: string[];
-    pays: string[];
-  };
-  opportunite: {
-    type_opportunite: TypeOpportunite;
-    division_givaudan: Division;
-    hypothese: string;
-    fenetre_action: string;
-  };
-  confiance: Confiance;
-  sources: { type: string; libelle: string; url: string }[];
-  groupe: null | {
-    nb_articles: number;
-    sources: { libelle: string; url: string }[];
-  };
-  citee: boolean;
-};
-
-export const labels = {
-  familles: {
-    reglementation_sensorielle: 'Réglementation sensorielle',
-    matieres_premieres_aromatiques: 'Matières premières aromatiques',
-    tendances_gout_odorat: 'Tendances goût & odorat',
-    mouvements_entreprises_ff: 'Mouvements d’entreprises F&F',
-  } satisfies Record<Famille, string>,
-  types: {
-    reformulation: 'Reformulation',
-    lancement: 'Lancement',
-    substitution_ingredient: 'Substitution d’ingrédient',
-    expansion_geographique: 'Expansion géographique',
-  } satisfies Record<TypeOpportunite, string>,
-  divisions: {
-    'Taste & Wellbeing': 'Taste & Wellbeing',
-    'Fragrance & Beauty': 'Fragrance & Beauty',
-  } satisfies Record<Division, string>,
-  pays: { FR: 'France', DE: 'Allemagne', ES: 'Espagne', IT: 'Italie' },
-  categories: {
-    soin_visage: 'Soin du visage',
-    deodorants_naturels: 'Déodorants naturels',
-    gels_douche: 'Gels douche',
-    parfumerie_fine: 'Parfumerie fine',
-    desserts: 'Desserts',
-    boissons: 'Boissons',
-    soins_naturels: 'Soins naturels',
-    parfums_interieur: 'Parfums d’intérieur',
-  },
-} as const;
+import type { Fiche } from './types';
 
 const allergenes = {
   signal: {
@@ -125,6 +48,7 @@ export const mockData: Fiche[] = [
   {
     ...allergenes,
     id: 'allergenes-ue--clairsoin',
+    score_rattachement: 4.3,
     chaine_impact: [
       {
         fait: '82 allergènes à déclarer',
@@ -165,6 +89,7 @@ export const mockData: Fiche[] = [
   {
     ...allergenes,
     id: 'allergenes-ue--nuance-botanique',
+    score_rattachement: 2.2,
     chaine_impact: [
       {
         fait: 'Les huiles essentielles contiennent plusieurs allergènes listés',
@@ -205,6 +130,7 @@ export const mockData: Fiche[] = [
   {
     ...allergenes,
     id: 'allergenes-ue--brume-sel',
+    score_rattachement: 3.1,
     chaine_impact: [
       {
         fait: 'Chaque nouveau produit doit respecter la règle',
@@ -245,6 +171,7 @@ export const mockData: Fiche[] = [
   {
     ...allergenes,
     id: 'allergenes-ue--maison-ilea',
+    score_rattachement: 2.8,
     chaine_impact: [
       {
         fait: 'Les parfums de niche contiennent souvent de nombreux allergènes',
@@ -289,6 +216,7 @@ export const mockData: Fiche[] = [
   },
   {
     id: 'vanille-madagascar--atelier-givre',
+    score_rattachement: 3.9,
     signal: {
       titre:
         'Mauvaise récolte à Madagascar : le prix de la vanille naturelle s’envole',
@@ -341,6 +269,7 @@ export const mockData: Fiche[] = [
   },
   {
     id: 'vanille-madagascar--douce-manufacture',
+    score_rattachement: 2.7,
     signal: {
       titre:
         'Mauvaise récolte à Madagascar : le prix de la vanille naturelle s’envole',
@@ -392,6 +321,7 @@ export const mockData: Fiche[] = [
   },
   {
     id: 'boissons-peu-sucrees--source-claire',
+    score_rattachement: 3.5,
     signal: {
       titre: 'Les boissons peu sucrées gagnent du terrain en Europe',
       media: 'boissons-info.example',
@@ -442,6 +372,7 @@ export const mockData: Fiche[] = [
   },
   {
     id: 'rachat-soins-naturels--brume-sel',
+    score_rattachement: 4,
     signal: {
       titre: 'Un groupe européen rachète une marque de soins naturels',
       media: 'fusions-beaute.example',

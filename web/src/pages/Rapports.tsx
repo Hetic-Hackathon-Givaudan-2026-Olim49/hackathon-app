@@ -7,6 +7,7 @@ import { actualiteId, labels, type Fiche } from '../data/api';
 import { formatDate } from '../format';
 import type { EtatRapport } from '../hooks/useRapport';
 import { naviguer } from '../router';
+import { useHistorique } from '../storage/historique';
 
 type Periode = '7' | '30' | 'all';
 
@@ -25,6 +26,7 @@ export function Rapports({
   etat: EtatRapport;
   onRecharger: () => void;
 }) {
+  const historique = useHistorique();
   const [periode, setPeriode] = useState<Periode>('30');
   const [modal, setModal] = useState(false);
   const fiches = useMemo(
@@ -128,6 +130,9 @@ export function Rapports({
           <div className="reports-list">
             {actualites.map(([id, items], index) => {
               const premiere = items[0];
+              const retenues = historique.filter(
+                (item) => actualiteId(item.fiche) === id,
+              ).length;
               return (
                 // div et non button : la carte contient le bouton « i » de la pertinence
                 <div
@@ -160,6 +165,11 @@ export function Rapports({
                       <span>
                         {items.length} opportunité{items.length > 1 ? 's' : ''}
                       </span>
+                      {retenues > 0 && (
+                        <span className="report-retenues">
+                          {retenues} retenue{retenues > 1 ? 's' : ''}
+                        </span>
+                      )}
                     </div>
                   </div>
                   <div className="report-side">
