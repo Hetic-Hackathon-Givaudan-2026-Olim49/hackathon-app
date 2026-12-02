@@ -80,16 +80,23 @@ export const lireRapport = (profilId: string) =>
 
 /**
  * « Non citée » : l'API ne le fournit pas encore. L'entreprise est citée si son nom
- * apparaît dans le titre de l'actualité ou dans les faits (sans accents ni majuscules).
+ * apparaît, en mot entier, dans le titre de l'actualité ou dans les faits (sans
+ * accents ni majuscules). Limite : un nom courant (ex. « Mars ») peut être trouvé à tort.
  */
 function estCitee(fiche: FicheApi): boolean {
   const nom = normaliser(fiche.entreprise.nom).trim();
   if (!nom) return false;
+  const echappe = nom.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  // Nom entouré d'autre chose qu'une lettre ou un chiffre (mot entier)
+  const motif = new RegExp(
+    `(^|[^\\p{L}\\p{N}])${echappe}($|[^\\p{L}\\p{N}])`,
+    'u',
+  );
   const textes = [
     fiche.signal.titre,
     ...fiche.faits.flatMap((fait) => [fait.enonce, fait.citation]),
   ];
-  return textes.some((texte) => normaliser(texte ?? '').includes(nom));
+  return textes.some((texte) => motif.test(normaliser(texte ?? '')));
 }
 
 export function versFiche(fiche: FicheApi): Fiche {

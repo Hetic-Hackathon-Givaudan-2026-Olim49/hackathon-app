@@ -10,14 +10,23 @@ import { formatDate } from '../../format';
 import { EtiquetteBasePublique, Puce, PuceConfiance } from './Puces';
 
 /** « Soin du visage · France » */
-export function segment(fiche: Fiche) {
+/** Garde les `max` premiers libellés et résume le reste en « +n ». */
+function abreger(libelles: string[], max: number) {
+  return libelles.length > max
+    ? [...libelles.slice(0, max), `+${libelles.length - max}`]
+    : libelles;
+}
+
+/** Catégories et pays de l'entreprise ; abrégé par défaut (l'API en renvoie parfois une dizaine). */
+export function segment(fiche: Fiche, complet = false) {
   const categories = fiche.entreprise.categories.map(
     (code) => labels.categories[code as keyof typeof labels.categories] ?? code,
   );
   const pays = fiche.entreprise.pays.map(
     (code) => labels.pays[code as keyof typeof labels.pays] ?? code,
   );
-  return [...categories, ...pays].join(' · ');
+  if (complet) return [...categories, ...pays].join(' · ');
+  return [...abreger(categories, 2), ...abreger(pays, 3)].join(' · ');
 }
 
 export function fenetre(fiche: Fiche) {

@@ -129,10 +129,14 @@ export async function getReport(
   if (SOURCE_DONNEES === 'api') {
     profilCourant = await profilPour(ciblage);
     const rapport = await lireRapport(profilCourant);
-    // L'API filtre par ciblage ; le pays reste filtré ici (absent du profil)
+    // L'API filtre par ciblage ; le pays reste filtré ici (absent du profil).
+    // Une entreprise sans pays connu reste affichée plutôt que masquée.
     const fiches = rapport.fiches
       .map(versFiche)
-      .filter((fiche) => fiche.entreprise.pays.includes(pays));
+      .filter(
+        ({ entreprise }) =>
+          entreprise.pays.length === 0 || entreprise.pays.includes(pays),
+      );
     return {
       mode: rapport.mode,
       fiches,

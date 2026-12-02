@@ -185,7 +185,9 @@ export function Ticket(props: PropsRapport | PropsHistorique) {
               <span className="tk-ligne1">
                 <span className="tk-nom">{fiche.entreprise.nom}</span>
                 {!fiche.citee && <EtiquetteNonCitee />}
-                <span className="tk-segment">{segment(fiche)}</span>
+                <span className="tk-segment" title={segment(fiche, true)}>
+                  {segment(fiche)}
+                </span>
                 <Chevron />
               </span>
               <span className="tk-puces">
@@ -236,7 +238,7 @@ export function Ticket(props: PropsRapport | PropsHistorique) {
               {props.scope === 'history' && (
                 <div className="tk-puces">
                   {!fiche.citee && <EtiquetteNonCitee />}
-                  <Puce>{segment(fiche)}</Puce>
+                  <Puce>{segment(fiche, true)}</Puce>
                   <Puce>
                     {libelleDivision(fiche.opportunite.division_givaudan)}
                   </Puce>
