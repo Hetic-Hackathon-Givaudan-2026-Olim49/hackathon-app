@@ -1,0 +1,47 @@
+/* Tokens de design de l'application (repris du prototype Figma Make).
+   Toute nouvelle couleur s'ajoute ici plutôt qu'en dur dans les styles. */
+
+:root {
+  /* Couleurs principales */
+  --paper: #fafaf7;
+  --ink: #1c1b19;
+  --muted: #6b6862;
+  --line: #e6e3dc;
+  --white: #fff;
+  --shadow: #251f17;
+
+  /* Ambre (accent) */
+  --amber: #c8762b;
+  --amber-dark: #a85e1e;
+  --amber-soft: #f8ece0;
+  --amber-25: #fffaf5;
+  --amber-50: #fff8f0;
+  --amber-75: #fdf7f0;
+  --amber-100: #fcf4eb;
+  --amber-200: #ead9c8;
+  --amber-300: #dcbf9e;
+  --amber-350: #dcb78f;
+  --amber-400: #d5b18e;
+  --amber-900: #5a3a20;
+
+  /* Sauge (validation) */
+  --sage: #4f7a5a;
+  --sage-soft: #edf3ee;
+  --sage-300: #afc5b4;
+
+  /* Neutres chauds */
+  --neutral-50: #fdfdfb;
+  --neutral-100: #f3f2ee;
+  --neutral-150: #f1f0ec;
+  --neutral-200: #dedbd4;
+  --neutral-300: #d8d5ce;
+  --neutral-400: #b9b5ad;
+  --neutral-450: #aaa69e;
+  --neutral-500: #9a968e;
+  --neutral-600: #8c8982;
+  --neutral-700: #57534d;
+
+  /* Typographie */
+  --font-sans: 'Inter', sans-serif;
+  --font-serif: 'Fraunces', serif;
+}

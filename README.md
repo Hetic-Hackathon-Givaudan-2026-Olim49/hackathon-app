@@ -39,6 +39,24 @@ Pour lancer le front-end et l'API en parallèle :
 
 `npm run dev`
 
+Pour lancer uniquement le front-end (http://localhost:5173) :
+
+`npm run dev -w web`
+
+### Pages du front-end
+
+Le front-end est une application React (voir `docs/adr/0004-utiliser-react-pour-le-front.md`) :
+
+- `/` : accueil, choix du pays et du ciblage ;
+- `/rapports` : liste des rapports d'analyse ;
+- `/rapports/:id` : rapport d'une actualité et ses opportunités ;
+- `/historique` : opportunités retenues et notes ;
+- `/legacy` : ancienne page de questions, conservée telle quelle.
+
+Les écrans utilisent pour l'instant des données de démonstration (`web/src/data/mockData.ts`). Tout l'accès aux données passe par `web/src/data/api.ts`. L'historique et les notes sont stockés dans le navigateur (localStorage).
+
+Sur Render, les URL comme `/rapports/:id` nécessitent une règle de réécriture `/*` vers `/index.html`.
+
 ## Build
 
 Pour construire les différents workspaces :
