@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Badge, NatureLabel } from '../components/Badges';
 import { Chevron, IconeCheck } from '../components/Icones';
 import { Pertinence } from '../components/Pertinence';
@@ -7,18 +7,12 @@ import {
   type RelatedCompany,
 } from '../components/orbite/RelatedCompaniesOrbit';
 import { TicketOpportunite } from '../components/TicketOpportunite';
-import {
-  actualiteId,
-  entrepriseId,
-  labels,
-  sendFeedback,
-  type Fiche,
-} from '../data/api';
+import { actualiteId, entrepriseId, labels, type Fiche } from '../data/api';
 import { formatDate } from '../format';
+import { useDecisions } from '../hooks/useDecisions';
 import { usePrefersReducedMotion } from '../hooks/useMediaQuery';
 import type { EtatRapport } from '../hooks/useRapport';
 import { naviguer } from '../router';
-import { retenir } from '../storage/historique';
 import {
   idTicket,
   ouvrirPuisReperer,
@@ -26,7 +20,6 @@ import {
   ticketDuHash,
 } from '../tickets';
 
-const DUREE_ANNULATION_MS = 5000;
 const DUREE_MESSAGE_MS = 3000;
 
 function versEntreprise(fiche: Fiche): RelatedCompany {
@@ -141,50 +134,26 @@ function ContenuRapport({
     cibleInitiale ? { [cibleInitiale]: 1 } : {},
   );
   const [message, setMessage] = useState<string | null>(null);
-  const [ecartees, setEcartees] = useState<string[]>([]);
-  const [retenues, setRetenues] = useState<string[]>([]);
-  const [annulable, setAnnulable] = useState<string | null>(null);
   const [groupeOuvert, setGroupeOuvert] = useState(false);
-  const minuteur = useRef<number | null>(null);
+  const decisions = useDecisions();
+  const { annulable } = decisions;
   const actualite = fiches[0];
   const visibles = fiches.filter(
-    (fiche) => !ecartees.includes(fiche.id) && !retenues.includes(fiche.id),
+    (fiche) =>
+      !decisions.estEcartee(fiche.id) && !decisions.estRetenue(fiche.id),
   );
-  const traitees = ecartees.length + retenues.length;
-
-  // L'écart n'est envoyé qu'une fois le délai d'annulation passé
-  const confirmerEcart = (ficheId: string) => {
-    void sendFeedback(ficheId, 'ecartee');
-    setAnnulable(null);
-  };
-
-  const ecarter = (ficheId: string) => {
-    if (minuteur.current) window.clearTimeout(minuteur.current);
-    if (annulable) confirmerEcart(annulable);
-    setEcartees((ids) => [...ids, ficheId]);
-    setAnnulable(ficheId);
-    minuteur.current = window.setTimeout(
-      () => confirmerEcart(ficheId),
-      DUREE_ANNULATION_MS,
-    );
-  };
-
-  const annuler = () => {
-    if (minuteur.current) window.clearTimeout(minuteur.current);
-    setEcartees((ids) => ids.filter((ficheId) => ficheId !== annulable));
-    setAnnulable(null);
-  };
+  const traitees = decisions.ecartees.length + decisions.retenues.length;
 
   // Redirection d'une entreprise du schéma vers son ticket
   const ouvrirTicket = (companyId: string) => {
     const fiche = fiches.find((f) => entrepriseId(f) === companyId);
     if (!fiche) return;
 
-    if (retenues.includes(fiche.id)) {
+    if (decisions.estRetenue(fiche.id)) {
       naviguer(`/historique?ticket=${encodeURIComponent(companyId)}`);
       return;
     }
-    if (ecartees.includes(fiche.id)) {
+    if (decisions.estEcartee(fiche.id)) {
       setMessage('Opportunité déjà écartée');
       return;
     }
@@ -206,17 +175,6 @@ function ContenuRapport({
     const timer = window.setTimeout(() => setMessage(null), DUREE_MESSAGE_MS);
     return () => window.clearTimeout(timer);
   }, [message]);
-
-  // En quittant la page, l'écart en attente devient définitif
-  const enAttente = useRef<string | null>(null);
-  enAttente.current = annulable;
-  useEffect(
-    () => () => {
-      if (minuteur.current) window.clearTimeout(minuteur.current);
-      if (enAttente.current) void sendFeedback(enAttente.current, 'ecartee');
-    },
-    [],
-  );
 
   return (
     <div className="screen-enter">
@@ -314,12 +272,8 @@ function ContenuRapport({
                 key={fiche.id}
                 fiche={fiche}
                 initiallyOpen={index === 0}
-                onRetenir={() => {
-                  setRetenues((ids) => [...ids, fiche.id]);
-                  retenir(fiche);
-                  void sendFeedback(fiche.id, 'retenue');
-                }}
-                onEcarter={() => ecarter(fiche.id)}
+                onRetenir={() => decisions.retenir(fiche)}
+                onEcarter={() => decisions.ecarter(fiche.id)}
                 demandeOuverture={demandes[entrepriseId(fiche)] ?? 0}
               />
             ))}
@@ -348,7 +302,7 @@ function ContenuRapport({
       {annulable && (
         <div className="toast">
           Opportunité écartée <span>·</span>{' '}
-          <button onClick={annuler}>Annuler</button>
+          <button onClick={decisions.annuler}>Annuler</button>
         </div>
       )}
     </div>
