@@ -3,13 +3,8 @@
 // Le branchement sur l'API consistera à remplacer le contenu de ces fonctions,
 // sans toucher aux écrans.
 
-import {
-  mockData,
-  type Division,
-  type Famille,
-  type Fiche,
-  type TypeOpportunite,
-} from './mockData';
+import { mockData } from './mockData';
+import type { Division, Famille, Fiche, TypeOpportunite } from './types';
 
 export type CodePays = 'FR' | 'DE' | 'ES' | 'IT';
 
@@ -121,11 +116,11 @@ export function actualiteId(fiche: Fiche): string {
   return fiche.id.split('--')[0];
 }
 
-export {
-  labels,
-  type Confiance,
-  type Division,
-  type Famille,
-  type Fiche,
-  type TypeOpportunite,
-} from './mockData';
+export { labels } from './libelles';
+export type {
+  Confiance,
+  Division,
+  Famille,
+  Fiche,
+  TypeOpportunite,
+} from './types';
