@@ -3,17 +3,34 @@
 // (ou en quittant la page).
 
 import { useEffect, useRef, useState } from 'react';
-import { sendFeedback, type Fiche } from '../data/api';
+import { sendFeedback, type Decision, type Fiche } from '../data/api';
 import { retenir } from '../storage/historique';
 
 const DUREE_ANNULATION_MS = 5000;
+const MESSAGE_DEMO = 'Avis non enregistré en démonstration';
 
-export function useDecisions() {
+export function useDecisions({
+  onMessage,
+}: {
+  /** Message à afficher en bas d'écran (ex. échec d'enregistrement). */
+  onMessage: (texte: string) => void;
+}) {
   const [ecartees, setEcartees] = useState<string[]>([]);
   const [retenues, setRetenues] = useState<string[]>([]);
   // Fiche écartée dont l'écart peut encore être annulé
   const [annulable, setAnnulable] = useState<string | null>(null);
+  // Dernière fiche réinsérée par « Annuler » (animation inverse)
+  const [restauree, setRestauree] = useState<string | null>(null);
   const minuteur = useRef<number | null>(null);
+  const messageActuel = useRef(onMessage);
+  messageActuel.current = onMessage;
+
+  // Mode démonstration : l'animation reste, l'échec est simplement signalé
+  const envoyer = (ficheId: string, decision: Decision) => {
+    sendFeedback(ficheId, decision).catch(() =>
+      messageActuel.current(MESSAGE_DEMO),
+    );
+  };
 
   const arreterMinuteur = () => {
     if (minuteur.current) window.clearTimeout(minuteur.current);
@@ -21,12 +38,13 @@ export function useDecisions() {
   };
 
   const confirmerEcart = (ficheId: string) => {
-    void sendFeedback(ficheId, 'ecartee');
+    envoyer(ficheId, 'ecartee');
     setAnnulable(null);
   };
 
   const ecarter = (ficheId: string) => {
     arreterMinuteur();
+    // Seul le dernier écart reste annulable
     if (annulable) confirmerEcart(annulable);
     setEcartees((ids) => [...ids, ficheId]);
     setAnnulable(ficheId);
@@ -39,14 +57,19 @@ export function useDecisions() {
   const annuler = () => {
     arreterMinuteur();
     setEcartees((ids) => ids.filter((ficheId) => ficheId !== annulable));
+    setRestauree(annulable);
     setAnnulable(null);
   };
 
-  const retenirFiche = (fiche: Fiche) => {
-    setRetenues((ids) => [...ids, fiche.id]);
+  /** À l'arrivée sur l'onglet Historique : le compteur passe à +1. */
+  const enregistrerRetenue = (fiche: Fiche) => {
     retenir(fiche);
-    void sendFeedback(fiche.id, 'retenue');
+    envoyer(fiche.id, 'retenue');
   };
+
+  /** Fin de l'animation : le ticket sort de la liste du rapport. */
+  const marquerRetenue = (ficheId: string) =>
+    setRetenues((ids) => [...ids, ficheId]);
 
   // En quittant la page, l'écart en attente devient définitif
   const enAttente = useRef<string | null>(null);
@@ -63,10 +86,12 @@ export function useDecisions() {
     ecartees,
     retenues,
     annulable,
+    restauree,
     estEcartee: (ficheId: string) => ecartees.includes(ficheId),
     estRetenue: (ficheId: string) => retenues.includes(ficheId),
     ecarter,
     annuler,
-    retenir: retenirFiche,
+    enregistrerRetenue,
+    marquerRetenue,
   };
 }

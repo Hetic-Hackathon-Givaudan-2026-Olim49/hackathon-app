@@ -44,7 +44,14 @@ export function App() {
       );
       break;
     case 'rapport':
-      contenu = <Rapport id={route.id} entete={entete} etat={etat} />;
+      contenu = (
+        <Rapport
+          id={route.id}
+          entete={entete}
+          etat={etat}
+          onRecharger={recharger}
+        />
+      );
       break;
     case 'historique':
       contenu = <Historique entete={entete} />;

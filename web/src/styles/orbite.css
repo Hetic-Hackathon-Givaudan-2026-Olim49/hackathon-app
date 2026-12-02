@@ -573,13 +573,13 @@
   }
 }
 
-.ticket.is-targeted {
+.tkw.is-targeted > .tk {
   animation: orbit-ticket-halo 1.2s var(--orbit-sortie, ease) 0.3s;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .orbit-section *,
-  .ticket.is-targeted {
+  .tkw.is-targeted > .tk {
     transition: none !important;
     animation: none !important;
   }

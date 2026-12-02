@@ -6,8 +6,14 @@ import {
   RelatedCompaniesOrbit,
   type RelatedCompany,
 } from '../components/orbite/RelatedCompaniesOrbit';
-import { TicketOpportunite } from '../components/TicketOpportunite';
-import { actualiteId, entrepriseId, labels, type Fiche } from '../data/api';
+import { Ticket } from '../components/ticket/Ticket';
+import {
+  actualiteId,
+  entrepriseId,
+  labels,
+  reportDuplicate,
+  type Fiche,
+} from '../data/api';
 import { formatDate } from '../format';
 import { useDecisions } from '../hooks/useDecisions';
 import { usePrefersReducedMotion } from '../hooks/useMediaQuery';
@@ -20,7 +26,7 @@ import {
   ticketDuHash,
 } from '../tickets';
 
-const DUREE_MESSAGE_MS = 3000;
+const DUREE_MESSAGE_MS = 5000;
 
 function versEntreprise(fiche: Fiche): RelatedCompany {
   return {
@@ -71,10 +77,12 @@ export function Rapport({
   id,
   entete,
   etat,
+  onRecharger,
 }: {
   id: string;
   entete: ReactNode;
   etat: EtatRapport;
+  onRecharger: () => void;
 }) {
   if (etat.statut !== 'pret') {
     return (
@@ -82,13 +90,24 @@ export function Rapport({
         {entete}
         <main className="page analysis-page">
           <RetourRapports />
-          <div className="reports-state">
-            <h2>
-              {etat.statut === 'erreur'
-                ? 'Impossible de charger le rapport.'
-                : 'Chargement du rapport…'}
-            </h2>
-          </div>
+          {etat.statut === 'erreur' ? (
+            <div className="reports-state" role="alert">
+              <h2>Impossible de charger le rapport.</h2>
+              <button className="tk-bouton is-ecarter" onClick={onRecharger}>
+                Réessayer
+              </button>
+            </div>
+          ) : (
+            <div className="tk-liste" aria-busy="true">
+              {[0, 1, 2].map((item) => (
+                <div className="tk tk-squelette" key={item}>
+                  <i />
+                  <i />
+                  <i />
+                </div>
+              ))}
+            </div>
+          )}
         </main>
       </div>
     );
@@ -135,14 +154,15 @@ function ContenuRapport({
   );
   const [message, setMessage] = useState<string | null>(null);
   const [groupeOuvert, setGroupeOuvert] = useState(false);
-  const decisions = useDecisions();
+  const decisions = useDecisions({ onMessage: setMessage });
   const { annulable } = decisions;
+  // Seul le premier ticket est déplié à l'ouverture de la page
+  const [premierOuvert] = useState(() => fiches[0].id);
   const actualite = fiches[0];
   const visibles = fiches.filter(
     (fiche) =>
       !decisions.estEcartee(fiche.id) && !decisions.estRetenue(fiche.id),
   );
-  const traitees = decisions.ecartees.length + decisions.retenues.length;
 
   // Redirection d'une entreprise du schéma vers son ticket
   const ouvrirTicket = (companyId: string) => {
@@ -253,43 +273,57 @@ function ContenuRapport({
           }
           skipReveal={cibleInitiale !== null}
         />
-        <section className="opportunities-section">
-          <div className="opportunities-heading">
+        <section className="opportunities-section tk-section-rapport">
+          <div className="tk-section-entete">
             <div>
-              <span className="eyebrow">Fiches d’opportunité</span>
               <h2>Opportunités à examiner</h2>
+              <p>
+                Ce sont des pistes, pas des certitudes : l’IA propose, vous
+                décidez.
+              </p>
             </div>
-            <div className="progress-count">
-              <span>Traitées</span>
-              <strong>
-                {traitees} <i>/</i> {fiches.length}
-              </strong>
+            <span className="tk-a-traiter" role="status">
+              À traiter {visibles.length} / {fiches.length}
+            </span>
+          </div>
+          {visibles.length > 0 ? (
+            <div className="tk-liste">
+              {visibles.map((fiche) => (
+                <Ticket
+                  key={fiche.id}
+                  scope="report"
+                  fiche={fiche}
+                  initiallyOpen={fiche.id === premierOuvert}
+                  retour={fiche.id === decisions.restauree}
+                  demandeOuverture={demandes[entrepriseId(fiche)] ?? 0}
+                  onArrivee={() => decisions.enregistrerRetenue(fiche)}
+                  onRetenu={() => decisions.marquerRetenue(fiche.id)}
+                  onEcarte={() => decisions.ecarter(fiche.id)}
+                  onDoublon={() =>
+                    reportDuplicate(fiche.id).then(
+                      () => setMessage('Merci : le doublon est signalé.'),
+                      () => setMessage('Avis non enregistré en démonstration'),
+                    )
+                  }
+                />
+              ))}
             </div>
-          </div>
-          <div className="opportunity-list">
-            {visibles.map((fiche, index) => (
-              <TicketOpportunite
-                key={fiche.id}
-                fiche={fiche}
-                initiallyOpen={index === 0}
-                onRetenir={() => decisions.retenir(fiche)}
-                onEcarter={() => decisions.ecarter(fiche.id)}
-                demandeOuverture={demandes[entrepriseId(fiche)] ?? 0}
-              />
-            ))}
-          </div>
-          {traitees === fiches.length && (
-            <aside className="completion-banner simple-completion">
-              <span className="completion-icon">
+          ) : (
+            <div className="tk tk-termine">
+              <span className="tk-termine-icone" aria-hidden="true">
                 <IconeCheck />
               </span>
-              <div>
-                <h3>
-                  Toutes les opportunités de cette actualité sont traitées
-                </h3>
-                <RetourRapports />
-              </div>
-            </aside>
+              <h3>Toutes les opportunités de cette actualité sont traitées</h3>
+              <p>
+                Celles que vous avez retenues vous attendent dans l’Historique.
+              </p>
+              <button
+                className="tk-bouton is-ecarter"
+                onClick={() => naviguer('/rapports')}
+              >
+                ← Mes rapports
+              </button>
+            </div>
           )}
         </section>
         <footer className="disclaimer">
@@ -298,12 +332,17 @@ function ContenuRapport({
           contacter un client.
         </footer>
       </main>
-      {message && !annulable && <div className="toast">{message}</div>}
-      {annulable && (
-        <div className="toast">
-          Opportunité écartée <span>·</span>{' '}
+      {annulable ? (
+        <div className="tk-message" role="status" key={annulable}>
+          Opportunité écartée ·{' '}
           <button onClick={decisions.annuler}>Annuler</button>
         </div>
+      ) : (
+        message && (
+          <div className="tk-message" role="status" key={message}>
+            {message}
+          </div>
+        )
       )}
     </div>
   );

@@ -1,9 +1,13 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { TicketOpportunite } from '../components/TicketOpportunite';
+import { Ticket } from '../components/ticket/Ticket';
 import { entrepriseId, labels, type Famille } from '../data/api';
+import { normaliser } from '../format';
 import { usePrefersReducedMotion } from '../hooks/useMediaQuery';
+import { naviguer } from '../router';
 import { ajouterNote, useHistorique } from '../storage/historique';
 import { reperTicket } from '../tickets';
+
+const familles = Object.entries(labels.familles) as [Famille, string][];
 
 export function Historique({ entete }: { entete: ReactNode }) {
   const items = useHistorique();
@@ -21,14 +25,23 @@ export function Historique({ entete }: { entete: ReactNode }) {
     return () => window.clearTimeout(timer);
   }, [cible, reduit]);
 
-  const filtres = items.filter(({ fiche, notes }) => {
-    const texte =
-      `${fiche.entreprise.nom} ${notes.map((n) => n.texte).join(' ')}`.toLowerCase();
-    return (
-      texte.includes(recherche.toLowerCase()) &&
-      (famille === 'all' || fiche.famille === famille)
-    );
-  });
+  // De la plus récente à la plus ancienne
+  const triees = [...items].sort((a, b) =>
+    b.retainedAt.localeCompare(a.retainedAt),
+  );
+  const terme = normaliser(recherche.trim());
+  const filtres = triees.filter(
+    ({ fiche, notes }) =>
+      (famille === 'all' || fiche.famille === famille) &&
+      normaliser(
+        `${fiche.entreprise.nom} ${notes.map((n) => n.texte).join(' ')}`,
+      ).includes(terme),
+  );
+  const filtreActif = terme !== '' || famille !== 'all';
+  const effacer = () => {
+    setRecherche('');
+    setFamille('all');
+  };
 
   return (
     <div className="screen-enter">
@@ -41,51 +54,75 @@ export function Historique({ entete }: { entete: ReactNode }) {
             Vos opportunités retenues, de la plus récente à la plus ancienne.
           </p>
         </div>
-        {items.length > 0 && (
-          <div className="history-tools">
-            <input
-              type="search"
-              value={recherche}
-              onChange={(e) => setRecherche(e.target.value)}
-              placeholder="Rechercher une entreprise ou une note"
-            />
-            <select
-              value={famille}
-              onChange={(e) => setFamille(e.target.value as 'all' | Famille)}
-            >
-              <option value="all">Tous les thèmes</option>
-              {Object.entries(labels.familles).map(([code, libelle]) => (
-                <option value={code} key={code}>
-                  {libelle}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
         {items.length === 0 ? (
-          <div className="reports-state">
-            <span className="state-mark">0</span>
-            <h2>Aucune opportunité retenue pour l’instant.</h2>
+          <div className="tk tk-termine">
+            <h3>Aucune opportunité retenue pour l’instant.</h3>
             <p>Retenez-en une depuis un rapport pour la retrouver ici.</p>
-          </div>
-        ) : filtres.length === 0 ? (
-          <div className="reports-state">
-            <h2>Aucune opportunité ne correspond à votre recherche.</h2>
+            <button
+              className="tk-bouton is-retenir"
+              onClick={() => naviguer('/rapports')}
+            >
+              Voir mes rapports
+            </button>
           </div>
         ) : (
-          <div className="opportunity-list">
-            {filtres.map((item, index) => (
-              <TicketOpportunite
-                key={item.fiche.id}
-                fiche={item.fiche}
-                historique={item}
-                initiallyOpen={
-                  cible ? entrepriseId(item.fiche) === cible : index === 0
-                }
-                onAjouterNote={(texte) => ajouterNote(item.fiche.id, texte)}
+          <>
+            <div className="tk-outils">
+              <input
+                type="search"
+                value={recherche}
+                onChange={(e) => setRecherche(e.target.value)}
+                placeholder="Rechercher une entreprise ou une note"
+                aria-label="Rechercher une entreprise ou une note"
               />
-            ))}
-          </div>
+              <span className="tk-compteur" role="status">
+                {filtreActif
+                  ? `${filtres.length} résultat${filtres.length > 1 ? 's' : ''}`
+                  : `${items.length} opportunité${items.length > 1 ? 's' : ''} retenue${items.length > 1 ? 's' : ''}`}
+              </span>
+            </div>
+            <div
+              className="tk-filtres"
+              role="group"
+              aria-label="Filtrer par thème"
+            >
+              {[['all', 'Tous les thèmes'] as const, ...familles].map(
+                ([code, libelle]) => (
+                  <button
+                    key={code}
+                    type="button"
+                    aria-pressed={famille === code}
+                    onClick={() => setFamille(code)}
+                  >
+                    {libelle}
+                  </button>
+                ),
+              )}
+            </div>
+            {filtres.length === 0 ? (
+              <div className="tk tk-termine">
+                <h3>Aucune opportunité ne correspond à votre recherche.</h3>
+                <button className="tk-bouton is-ecarter" onClick={effacer}>
+                  Effacer la recherche
+                </button>
+              </div>
+            ) : (
+              <div className="tk-liste">
+                {filtres.map((item, index) => (
+                  <Ticket
+                    key={item.fiche.id}
+                    scope="history"
+                    fiche={item.fiche}
+                    historique={item}
+                    initiallyOpen={
+                      cible ? entrepriseId(item.fiche) === cible : index === 0
+                    }
+                    onAjouterNote={(texte) => ajouterNote(item.fiche.id, texte)}
+                  />
+                ))}
+              </div>
+            )}
+          </>
         )}
       </main>
     </div>
