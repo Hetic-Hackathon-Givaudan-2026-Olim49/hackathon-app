@@ -1,16 +1,49 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Badge, NatureLabel } from '../components/Badges';
-import { EntreprisesRapprochees } from '../components/EntreprisesRapprochees';
 import { Chevron, IconeCheck } from '../components/Icones';
 import { Pertinence } from '../components/Pertinence';
+import {
+  RelatedCompaniesOrbit,
+  type RelatedCompany,
+} from '../components/RelatedCompaniesOrbit';
 import { TicketOpportunite } from '../components/TicketOpportunite';
-import { actualiteId, labels, sendFeedback, type Fiche } from '../data/api';
+import {
+  actualiteId,
+  entrepriseId,
+  labels,
+  sendFeedback,
+  type Fiche,
+} from '../data/api';
 import { formatDate } from '../format';
+import { usePrefersReducedMotion } from '../hooks/useMediaQuery';
 import type { EtatRapport } from '../hooks/useRapport';
 import { naviguer } from '../router';
 import { retenir } from '../storage/historique';
+import {
+  idTicket,
+  ouvrirPuisReperer,
+  reperTicket,
+  ticketDuHash,
+} from '../tickets';
 
 const DUREE_ANNULATION_MS = 5000;
+const DUREE_MESSAGE_MS = 3000;
+
+function versEntreprise(fiche: Fiche): RelatedCompany {
+  return {
+    id: entrepriseId(fiche),
+    name: fiche.entreprise.nom,
+    cited: fiche.citee,
+    score: fiche.score_rattachement ?? 0,
+    reason: fiche.entreprise.raison,
+    segment: fiche.entreprise.categories
+      .map(
+        (code) =>
+          labels.categories[code as keyof typeof labels.categories] ?? code,
+      )
+      .join(', '),
+  };
+}
 
 function RetourRapports() {
   return (
@@ -86,16 +119,28 @@ export function Rapport({
     );
   }
 
-  return <ContenuRapport key={id} fiches={fiches} entete={entete} />;
+  return <ContenuRapport key={id} id={id} fiches={fiches} entete={entete} />;
 }
 
 function ContenuRapport({
+  id,
   fiches,
   entete,
 }: {
+  id: string;
   fiches: Fiche[];
   entete: ReactNode;
 }) {
+  const reduit = usePrefersReducedMotion();
+  // Entreprise ciblée par un lien partagé (#ticket-{id}) à l'ouverture
+  const [cibleInitiale] = useState(() => {
+    const cible = ticketDuHash();
+    return fiches.some((fiche) => entrepriseId(fiche) === cible) ? cible : null;
+  });
+  const [demandes, setDemandes] = useState<Record<string, number>>(() =>
+    cibleInitiale ? { [cibleInitiale]: 1 } : {},
+  );
+  const [message, setMessage] = useState<string | null>(null);
   const [ecartees, setEcartees] = useState<string[]>([]);
   const [retenues, setRetenues] = useState<string[]>([]);
   const [annulable, setAnnulable] = useState<string | null>(null);
@@ -129,6 +174,38 @@ function ContenuRapport({
     setEcartees((ids) => ids.filter((ficheId) => ficheId !== annulable));
     setAnnulable(null);
   };
+
+  // Redirection d'une entreprise du schéma vers son ticket
+  const ouvrirTicket = (companyId: string) => {
+    const fiche = fiches.find((f) => entrepriseId(f) === companyId);
+    if (!fiche) return;
+
+    if (retenues.includes(fiche.id)) {
+      naviguer(`/historique?ticket=${encodeURIComponent(companyId)}`);
+      return;
+    }
+    if (ecartees.includes(fiche.id)) {
+      setMessage('Opportunité déjà écartée');
+      return;
+    }
+
+    setDemandes((d) => ({ ...d, [companyId]: (d[companyId] ?? 0) + 1 }));
+    window.history.replaceState(null, '', `#${idTicket(companyId)}`);
+    // Laisse le ticket se déplier avant de défiler
+    ouvrirPuisReperer(companyId, reduit);
+  };
+
+  useEffect(() => {
+    if (!cibleInitiale) return;
+    const timer = window.setTimeout(() => reperTicket(cibleInitiale, true), 50);
+    return () => window.clearTimeout(timer);
+  }, [cibleInitiale]);
+
+  useEffect(() => {
+    if (!message) return;
+    const timer = window.setTimeout(() => setMessage(null), DUREE_MESSAGE_MS);
+    return () => window.clearTimeout(timer);
+  }, [message]);
 
   // En quittant la page, l'écart en attente devient définitif
   const enAttente = useRef<string | null>(null);
@@ -204,13 +281,19 @@ function ContenuRapport({
             )}
           </section>
         )}
-        <EntreprisesRapprochees
-          fiches={fiches}
-          onSelect={(ficheId) =>
-            document
-              .getElementById(`opp-${ficheId}`)
-              ?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        <RelatedCompaniesOrbit
+          reportId={id}
+          signalLabel={
+            actualite.chaine_impact[0]?.fait ?? actualite.signal.titre
           }
+          companies={fiches.map(versEntreprise)}
+          onCompanySelect={ouvrirTicket}
+          onShowAll={() =>
+            document
+              .querySelector('.opportunities-section')
+              ?.scrollIntoView({ behavior: reduit ? 'auto' : 'smooth' })
+          }
+          skipReveal={cibleInitiale !== null}
         />
         <section className="opportunities-section">
           <div className="opportunities-heading">
@@ -237,6 +320,7 @@ function ContenuRapport({
                   void sendFeedback(fiche.id, 'retenue');
                 }}
                 onEcarter={() => ecarter(fiche.id)}
+                demandeOuverture={demandes[entrepriseId(fiche)] ?? 0}
               />
             ))}
           </div>
@@ -260,6 +344,7 @@ function ContenuRapport({
           contacter un client.
         </footer>
       </main>
+      {message && !annulable && <div className="toast">{message}</div>}
       {annulable && (
         <div className="toast">
           Opportunité écartée <span>·</span>{' '}

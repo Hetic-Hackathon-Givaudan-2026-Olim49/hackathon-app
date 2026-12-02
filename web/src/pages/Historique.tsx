@@ -1,12 +1,25 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { TicketOpportunite } from '../components/TicketOpportunite';
-import { labels, type Famille } from '../data/api';
+import { entrepriseId, labels, type Famille } from '../data/api';
+import { usePrefersReducedMotion } from '../hooks/useMediaQuery';
 import { ajouterNote, useHistorique } from '../storage/historique';
+import { reperTicket } from '../tickets';
 
 export function Historique({ entete }: { entete: ReactNode }) {
   const items = useHistorique();
+  const reduit = usePrefersReducedMotion();
   const [recherche, setRecherche] = useState('');
   const [famille, setFamille] = useState<'all' | Famille>('all');
+  // Ticket demandé depuis un rapport : /historique?ticket={id}
+  const [cible] = useState(() =>
+    new URLSearchParams(window.location.search).get('ticket'),
+  );
+
+  useEffect(() => {
+    if (!cible) return;
+    const timer = window.setTimeout(() => reperTicket(cible, reduit), 50);
+    return () => window.clearTimeout(timer);
+  }, [cible, reduit]);
 
   const filtres = items.filter(({ fiche, notes }) => {
     const texte =
@@ -66,7 +79,9 @@ export function Historique({ entete }: { entete: ReactNode }) {
                 key={item.fiche.id}
                 fiche={item.fiche}
                 historique={item}
-                initiallyOpen={index === 0}
+                initiallyOpen={
+                  cible ? entrepriseId(item.fiche) === cible : index === 0
+                }
                 onAjouterNote={(texte) => ajouterNote(item.fiche.id, texte)}
               />
             ))}
