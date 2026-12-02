@@ -6,11 +6,16 @@ import {
   RelatedCompaniesOrbit,
   type RelatedCompany,
 } from '../components/orbite/RelatedCompaniesOrbit';
+import {
+  candidatsDoublon,
+  DialogueDoublon,
+} from '../components/ticket/DialogueDoublon';
 import { Ticket } from '../components/ticket/Ticket';
 import {
   actualiteId,
   entrepriseId,
   labels,
+  libelleFamille,
   reportDuplicate,
   type Fiche,
 } from '../data/api';
@@ -131,16 +136,27 @@ export function Rapport({
     );
   }
 
-  return <ContenuRapport key={id} id={id} fiches={fiches} entete={entete} />;
+  return (
+    <ContenuRapport
+      key={id}
+      id={id}
+      fiches={fiches}
+      toutes={etat.fiches}
+      entete={entete}
+    />
+  );
 }
 
 function ContenuRapport({
   id,
   fiches,
+  toutes,
   entete,
 }: {
   id: string;
   fiches: Fiche[];
+  /** Toutes les fiches du rapport (candidates d'un doublon). */
+  toutes: Fiche[];
   entete: ReactNode;
 }) {
   const reduit = usePrefersReducedMotion();
@@ -154,6 +170,15 @@ function ContenuRapport({
   );
   const [message, setMessage] = useState<string | null>(null);
   const [groupeOuvert, setGroupeOuvert] = useState(false);
+  const [doublon, setDoublon] = useState<Fiche | null>(null);
+
+  const signalerDoublon = (fiche: Fiche, autre: Fiche) => {
+    setDoublon(null);
+    reportDuplicate(fiche.id, autre.id).then(
+      () => setMessage('Merci : le doublon est signalé.'),
+      () => setMessage('Signalement non enregistré, réessayez plus tard.'),
+    );
+  };
   const decisions = useDecisions({ onMessage: setMessage });
   const { annulable } = decisions;
   // Seul le premier ticket est déplié à l'ouverture de la page
@@ -203,7 +228,7 @@ function ContenuRapport({
         <RetourRapports />
         <header className="article-heading impact-heading">
           <div className="article-meta">
-            <Badge>{labels.familles[actualite.famille]}</Badge>
+            <Badge>{libelleFamille(actualite.famille)}</Badge>
             <time>{formatDate(actualite.signal.date)}</time>
           </div>
           <h1>{actualite.signal.titre}</h1>
@@ -299,12 +324,7 @@ function ContenuRapport({
                   onArrivee={() => decisions.enregistrerRetenue(fiche)}
                   onRetenu={() => decisions.marquerRetenue(fiche.id)}
                   onEcarte={() => decisions.ecarter(fiche.id)}
-                  onDoublon={() =>
-                    reportDuplicate(fiche.id).then(
-                      () => setMessage('Merci : le doublon est signalé.'),
-                      () => setMessage('Avis non enregistré en démonstration'),
-                    )
-                  }
+                  onDoublon={() => setDoublon(fiche)}
                 />
               ))}
             </div>
@@ -332,6 +352,14 @@ function ContenuRapport({
           contacter un client.
         </footer>
       </main>
+      {doublon && (
+        <DialogueDoublon
+          fiche={doublon}
+          candidats={candidatsDoublon(doublon, toutes)}
+          onChoisir={(autre) => signalerDoublon(doublon, autre)}
+          onFermer={() => setDoublon(null)}
+        />
+      )}
       {annulable ? (
         <div className="tk-message" role="status" key={annulable}>
           Opportunité écartée ·{' '}

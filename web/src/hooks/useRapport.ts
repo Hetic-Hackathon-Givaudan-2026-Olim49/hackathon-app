@@ -4,12 +4,18 @@ import {
   type Ciblage,
   type CodePays,
   type Fiche,
+  type Rapport,
 } from '../data/api';
 
 export type EtatRapport =
   | { statut: 'chargement' }
   | { statut: 'erreur' }
-  | { statut: 'pret'; fiches: Fiche[] };
+  | {
+      statut: 'pret';
+      fiches: Fiche[];
+      mode: Rapport['mode'];
+      enAttente: number;
+    };
 
 /** Charge les fiches du profil courant via le module de données. */
 export function useRapport(pays: CodePays, ciblage: Ciblage) {
@@ -21,7 +27,13 @@ export function useRapport(pays: CodePays, ciblage: Ciblage) {
     setEtat({ statut: 'chargement' });
     getReport(pays, ciblage)
       .then((rapport) => {
-        if (!annule) setEtat({ statut: 'pret', fiches: rapport.fiches });
+        if (!annule)
+          setEtat({
+            statut: 'pret',
+            fiches: rapport.fiches,
+            mode: rapport.mode,
+            enAttente: rapport.enAttente,
+          });
       })
       .catch(() => {
         if (!annule) setEtat({ statut: 'erreur' });

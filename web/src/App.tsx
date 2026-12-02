@@ -1,7 +1,12 @@
 import { useState } from 'react';
 import { Entete } from './components/Entete';
 import { ModalCiblage } from './components/ModalCiblage';
-import { labels, type Ciblage, type CodePays } from './data/api';
+import {
+  labels,
+  SOURCE_DONNEES,
+  type Ciblage,
+  type CodePays,
+} from './data/api';
 import { useRapport } from './hooks/useRapport';
 import { Accueil } from './pages/Accueil';
 import { Historique } from './pages/Historique';
@@ -21,6 +26,10 @@ export function App() {
   const entete = (
     <Entete
       pays={labels.pays[pays]}
+      demo={
+        SOURCE_DONNEES === 'demo' ||
+        (etat.statut === 'pret' && etat.mode !== 'live')
+      }
       ciblage={ciblage}
       onCiblage={() => setModalCiblage(true)}
     />

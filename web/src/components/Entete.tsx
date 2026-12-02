@@ -8,10 +8,13 @@ import { BandeauDemo } from './BandeauDemo';
 
 export function Entete({
   pays,
+  demo,
   ciblage,
   onCiblage,
 }: {
   pays: string;
+  /** Données de démonstration (jeu fictif, ou API Data hors mode live). */
+  demo: boolean;
   ciblage: Ciblage;
   onCiblage: () => void;
 }) {
@@ -31,7 +34,7 @@ export function Entete({
 
   return (
     <>
-      <BandeauDemo />
+      {demo && <BandeauDemo />}
       <header className="app-header">
         <button className="wordmark" onClick={() => naviguer('/')}>
           Givaudan Match

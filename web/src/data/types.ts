@@ -17,8 +17,9 @@ export type Confiance = 'élevé' | 'moyen' | 'spéculatif' | 'inconnu';
 
 export type Fiche = {
   id: string;
-  signal: { titre: string; media: string; date: string; url: string };
-  famille: Famille;
+  signal: { titre: string; media: string; date: string | null; url: string };
+  /** null : famille non retenue par le filtre. */
+  famille: Famille | null;
   score_filtre: number;
   ce_que_ca_implique: string;
   faits: { enonce: string; citation: string; source_url: string }[];
@@ -35,8 +36,8 @@ export type Fiche = {
     pays: string[];
   };
   opportunite: {
-    type_opportunite: TypeOpportunite;
-    division_givaudan: Division;
+    type_opportunite: TypeOpportunite | 'inconnu';
+    division_givaudan: Division | 'inconnu';
     hypothese: string;
     fenetre_action: string;
   };
@@ -46,6 +47,7 @@ export type Fiche = {
     nb_articles: number;
     sources: { libelle: string; url: string }[];
   };
+  /** Absent de l'API : calculé côté front (nom de l'entreprise dans l'article). */
   citee: boolean;
   /** Score de rattachement entreprise ↔ actualité (jamais affiché). Démo : valeurs à confirmer par l’équipe Data/IA. */
   score_rattachement?: number;

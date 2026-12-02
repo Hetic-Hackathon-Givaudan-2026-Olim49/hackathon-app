@@ -1,4 +1,5 @@
-export function formatDate(value: string) {
+export function formatDate(value: string | null) {
+  if (!value) return 'date non précisée';
   return new Intl.DateTimeFormat('fr-FR', {
     day: 'numeric',
     month: 'short',
