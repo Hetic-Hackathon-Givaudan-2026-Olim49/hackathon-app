@@ -3,17 +3,129 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Hackathon</title>
+    <title>Givaudan Intelligence</title>
+
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        background: #f4f7fb;
+        max-width: 1100px;
+        margin: 0 auto;
+        padding: 30px;
+      }
+
+      .hero {
+        background: white;
+        padding: 24px;
+        border-radius: 16px;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+        margin-bottom: 24px;
+      }
+
+      h1 {
+        margin: 0;
+        color: #156c43;
+      }
+
+      .subtitle {
+        color: #666;
+        margin-top: 10px;
+      }
+
+      #health {
+        margin-top: 20px;
+        font-weight: bold;
+        color: #156c43;
+      }
+
+      form {
+        display: flex;
+        gap: 10px;
+        margin-top: 20px;
+      }
+
+      input {
+        flex: 1;
+        padding: 12px;
+        border-radius: 8px;
+        border: 1px solid #ccc;
+      }
+
+      button {
+        padding: 12px 20px;
+        border: none;
+        border-radius: 8px;
+        background: #156c43;
+        color: white;
+        cursor: pointer;
+        font-weight: bold;
+      }
+
+      button:hover {
+        background: #0f5032;
+      }
+
+      .examples {
+        margin-top: 12px;
+      }
+
+      .examples button {
+        background: #e8f5ee;
+        color: #156c43;
+        margin-right: 8px;
+      }
+
+      #questions {
+        list-style: none;
+        padding: 0;
+      }
+    </style>
   </head>
+
   <body>
-    <h1>Hackathon</h1>
+    <div class="hero">
+      <h1>🚀 Givaudan IA</h1>
 
-    <p id="health">Connexion à l'API…</p>
+      <p class="subtitle">
+        Assistant d'identification d'opportunités commerciales basé sur
+        l'analyse réglementaire et les signaux marché.
+      </p>
 
-    <form>
-      <input name="question" placeholder="Posez une question à l'IA" required />
-      <button>Envoyer</button>
-    </form>
+      <p id="health">Connexion à l'API…</p>
+
+      <form>
+        <input
+          id="question-input"
+          name="question"
+          placeholder="Posez une question"
+          required
+        />
+
+        <button type="submit">Analyser</button>
+      </form>
+
+      <div class="examples">
+        <button
+          type="button"
+          onclick="
+            document.getElementById('question-input').value =
+              'Quels clients pourraient être impactés par une nouvelle réglementation ?'
+          "
+        >
+          Réglementation
+        </button>
+
+        <button
+          type="button"
+          onclick="
+            document.getElementById('question-input').value =
+              'Quelles entreprises montrent des signaux d’opportunité commerciale ?'
+          "
+        >
+          Opportunités
+        </button>
+      </div>
+    </div>
 
     <ul id="questions"></ul>
 
