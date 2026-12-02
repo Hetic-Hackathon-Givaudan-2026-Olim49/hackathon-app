@@ -1,5 +1,9 @@
 import { useEffect, useState } from 'react';
-import { analyzeArticle, type ResultatAnalyse } from '../data/api';
+import {
+  analyzeArticle,
+  SOURCE_DONNEES,
+  type ResultatAnalyse,
+} from '../data/api';
 import { IconeCheck } from './Icones';
 
 type Issue = ResultatAnalyse['statut'];
@@ -75,17 +79,19 @@ export function ModalAnalyse({
                 autoFocus
               />
             </label>
-            <label>
-              Issue de démonstration
-              <select
-                value={issue}
-                onChange={(e) => setIssue(e.target.value as Issue)}
-              >
-                <option value="cree">Rapport créé</option>
-                <option value="hors_ciblage">Hors ciblage</option>
-                <option value="inaccessible">Article inaccessible</option>
-              </select>
-            </label>
+            {SOURCE_DONNEES === 'demo' && (
+              <label>
+                Issue de démonstration
+                <select
+                  value={issue}
+                  onChange={(e) => setIssue(e.target.value as Issue)}
+                >
+                  <option value="cree">Rapport créé</option>
+                  <option value="hors_ciblage">Hors ciblage</option>
+                  <option value="inaccessible">Article inaccessible</option>
+                </select>
+              </label>
+            )}
             <button
               className="button primary"
               disabled={!url.trim()}

@@ -1,6 +1,11 @@
 // Contenu déplié d'un ticket : rattachement, chaîne d'impact, opportunité, sources.
 
-import { labels, type Fiche } from '../../data/api';
+import {
+  labels,
+  libelleDivision,
+  libelleType,
+  type Fiche,
+} from '../../data/api';
 import { formatDate } from '../../format';
 import { EtiquetteBasePublique, Puce, PuceConfiance } from './Puces';
 
@@ -86,8 +91,10 @@ function Opportunite({ fiche }: { fiche: Fiche }) {
       </div>
       <p className="tk-opportunite">{fiche.opportunite.hypothese}</p>
       <div className="tk-puces">
-        <Puce blanche>{labels.types[fiche.opportunite.type_opportunite]}</Puce>
-        <Puce blanche>{fiche.opportunite.division_givaudan}</Puce>
+        <Puce blanche>{libelleType(fiche.opportunite.type_opportunite)}</Puce>
+        <Puce blanche>
+          {libelleDivision(fiche.opportunite.division_givaudan)}
+        </Puce>
         <Puce blanche>Fenêtre d’action : {fenetre(fiche)}</Puce>
       </div>
     </section>

@@ -1,6 +1,6 @@
 // Libellés d'affichage des codes de l'API. Indépendants des données de démonstration.
 
-import type { Division, Famille, TypeOpportunite } from './types';
+import type { Division, Famille, Fiche, TypeOpportunite } from './types';
 
 export const labels = {
   familles: {
@@ -31,3 +31,19 @@ export const labels = {
     parfums_interieur: 'Parfums d’intérieur',
   },
 } as const;
+
+// L'API renvoie « inconnu » (ou null) quand une valeur n'est pas établie
+
+export function libelleFamille(famille: Fiche['famille']) {
+  return famille ? labels.familles[famille] : 'Thème non précisé';
+}
+
+export function libelleType(type: Fiche['opportunite']['type_opportunite']) {
+  return type === 'inconnu' ? 'Type non précisé' : labels.types[type];
+}
+
+export function libelleDivision(
+  division: Fiche['opportunite']['division_givaudan'],
+) {
+  return division === 'inconnu' ? 'Division non précisée' : division;
+}

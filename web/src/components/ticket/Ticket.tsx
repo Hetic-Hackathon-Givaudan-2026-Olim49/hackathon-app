@@ -2,7 +2,13 @@
 // et à l'Historique (scope « history »).
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { entrepriseId, labels, type Fiche } from '../../data/api';
+import {
+  entrepriseId,
+  libelleDivision,
+  libelleFamille,
+  libelleType,
+  type Fiche,
+} from '../../data/api';
 import { formatDateCourte } from '../../format';
 import { usePrefersReducedMotion } from '../../hooks/useMediaQuery';
 import type { Retenue } from '../../storage/historique';
@@ -183,8 +189,10 @@ export function Ticket(props: PropsRapport | PropsHistorique) {
                 <Chevron />
               </span>
               <span className="tk-puces">
-                <Puce>{labels.types[fiche.opportunite.type_opportunite]}</Puce>
-                <Puce>{fiche.opportunite.division_givaudan}</Puce>
+                <Puce>{libelleType(fiche.opportunite.type_opportunite)}</Puce>
+                <Puce>
+                  {libelleDivision(fiche.opportunite.division_givaudan)}
+                </Puce>
                 <PuceConfiance value={fiche.confiance} />
                 <Puce>Fenêtre : {fenetre(fiche)}</Puce>
               </span>
@@ -193,10 +201,8 @@ export function Ticket(props: PropsRapport | PropsHistorique) {
             <>
               <span className="tk-ligne1">
                 <span className="tk-nom">{fiche.entreprise.nom}</span>
-                <EtiquetteTheme>
-                  {labels.familles[fiche.famille]}
-                </EtiquetteTheme>
-                <Puce>{labels.types[fiche.opportunite.type_opportunite]}</Puce>
+                <EtiquetteTheme>{libelleFamille(fiche.famille)}</EtiquetteTheme>
+                <Puce>{libelleType(fiche.opportunite.type_opportunite)}</Puce>
                 <span className="tk-date">
                   Retenue le {formatDateCourte(props.historique.retainedAt)}
                 </span>
@@ -231,7 +237,9 @@ export function Ticket(props: PropsRapport | PropsHistorique) {
                 <div className="tk-puces">
                   {!fiche.citee && <EtiquetteNonCitee />}
                   <Puce>{segment(fiche)}</Puce>
-                  <Puce>{fiche.opportunite.division_givaudan}</Puce>
+                  <Puce>
+                    {libelleDivision(fiche.opportunite.division_givaudan)}
+                  </Puce>
                   <PuceConfiance value={fiche.confiance} />
                 </div>
               )}

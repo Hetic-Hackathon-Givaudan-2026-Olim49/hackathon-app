@@ -3,7 +3,7 @@ import { Badge } from '../components/Badges';
 import { IconeEtincelle } from '../components/Icones';
 import { ModalAnalyse } from '../components/ModalAnalyse';
 import { Pertinence } from '../components/Pertinence';
-import { actualiteId, labels, type Fiche } from '../data/api';
+import { actualiteId, libelleFamille, type Fiche } from '../data/api';
 import { formatDate } from '../format';
 import type { EtatRapport } from '../hooks/useRapport';
 import { naviguer } from '../router';
@@ -27,6 +27,7 @@ export function Rapports({
   onRecharger: () => void;
 }) {
   const historique = useHistorique();
+  const enAttente = etat.statut === 'pret' ? etat.enAttente : 0;
   const [periode, setPeriode] = useState<Periode>('30');
   const [modal, setModal] = useState(false);
   const fiches = useMemo(
@@ -38,11 +39,12 @@ export function Rapports({
   const actualites = useMemo(() => {
     const groupes = new Map<string, Fiche[]>();
     const plusRecente = Math.max(
-      ...fiches.map((fiche) => new Date(fiche.signal.date).getTime()),
+      ...fiches.map((fiche) => new Date(fiche.signal.date ?? 0).getTime()),
     );
     fiches
       .filter((fiche) => {
-        if (periode === 'all') return true;
+        // Une actualité sans date reste visible quelle que soit la période
+        if (periode === 'all' || !fiche.signal.date) return true;
         const age =
           (plusRecente - new Date(fiche.signal.date).getTime()) / JOUR_MS;
         return age <= Number(periode);
@@ -77,9 +79,12 @@ export function Rapports({
               <strong>{actualites.length} actualités</strong> ·{' '}
               <strong>{fiches.length} opportunités</strong> pour votre ciblage
             </p>
-            <small>
-              <span className="live-dot" /> 2 nouvelles en cours d’analyse
-            </small>
+            {enAttente > 0 && (
+              <small>
+                <span className="live-dot" /> {enAttente} nouvelle
+                {enAttente > 1 ? 's' : ''} en cours d’analyse
+              </small>
+            )}
           </div>
         </aside>
         <div className="reports-toolbar">
@@ -157,7 +162,7 @@ export function Rapports({
                   </div>
                   <div className="report-main">
                     <div className="report-family">
-                      <Badge>{labels.familles[premiere.famille]}</Badge>
+                      <Badge>{libelleFamille(premiere.famille)}</Badge>
                       <span>{premiere.signal.media}</span>
                     </div>
                     <h2>{premiere.signal.titre}</h2>
@@ -189,6 +194,8 @@ export function Rapports({
           onClose={() => setModal(false)}
           onCree={(id) => {
             setModal(false);
+            // Les nouvelles fiches sont lues dans un rapport rechargé
+            onRecharger();
             ouvrir(id);
           }}
         />
