@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { labels, reportDuplicate, type Fiche } from '../data/api';
+import { useEffect, useState } from 'react';
+import { entrepriseId, labels, reportDuplicate, type Fiche } from '../data/api';
 import { displayUnknown, formatDate } from '../format';
 import type { Retenue } from '../storage/historique';
 import { Badge, BadgeConfiance, BadgeNonCitee, NatureLabel } from './Badges';
@@ -14,6 +14,7 @@ export function TicketOpportunite({
   onRetenir,
   onEcarter,
   onAjouterNote,
+  demandeOuverture = 0,
 }: {
   fiche: Fiche;
   initiallyOpen?: boolean;
@@ -21,11 +22,17 @@ export function TicketOpportunite({
   onRetenir?: () => void;
   onEcarter?: () => void;
   onAjouterNote?: (texte: string) => void;
+  /** Change de valeur quand un autre élément demande d'ouvrir ce ticket. */
+  demandeOuverture?: number;
 }) {
   const [open, setOpen] = useState(initiallyOpen);
   const [sortie, setSortie] = useState<Decision | null>(null);
   const [note, setNote] = useState('');
   const [doublon, setDoublon] = useState(false);
+
+  useEffect(() => {
+    if (demandeOuverture > 0) setOpen(true);
+  }, [demandeOuverture]);
 
   const categories = fiche.entreprise.categories
     .map(
@@ -51,7 +58,7 @@ export function TicketOpportunite({
 
   return (
     <article
-      id={`opp-${fiche.id}`}
+      id={`ticket-${entrepriseId(fiche)}`}
       className={`opportunity-card ticket ${open ? 'is-open' : ''} ${sortie ? `is-${sortie}` : ''}`}
     >
       <button

@@ -48,6 +48,8 @@ export type Fiche = {
     sources: { libelle: string; url: string }[];
   };
   citee: boolean;
+  /** Score de rattachement entreprise ↔ actualité (jamais affiché). Démo : valeurs à confirmer par l’équipe Data/IA. */
+  score_rattachement?: number;
 };
 
 export const labels = {
@@ -125,6 +127,7 @@ export const mockData: Fiche[] = [
   {
     ...allergenes,
     id: 'allergenes-ue--clairsoin',
+    score_rattachement: 4.3,
     chaine_impact: [
       {
         fait: '82 allergènes à déclarer',
@@ -165,6 +168,7 @@ export const mockData: Fiche[] = [
   {
     ...allergenes,
     id: 'allergenes-ue--nuance-botanique',
+    score_rattachement: 2.2,
     chaine_impact: [
       {
         fait: 'Les huiles essentielles contiennent plusieurs allergènes listés',
@@ -205,6 +209,7 @@ export const mockData: Fiche[] = [
   {
     ...allergenes,
     id: 'allergenes-ue--brume-sel',
+    score_rattachement: 3.1,
     chaine_impact: [
       {
         fait: 'Chaque nouveau produit doit respecter la règle',
@@ -245,6 +250,7 @@ export const mockData: Fiche[] = [
   {
     ...allergenes,
     id: 'allergenes-ue--maison-ilea',
+    score_rattachement: 2.8,
     chaine_impact: [
       {
         fait: 'Les parfums de niche contiennent souvent de nombreux allergènes',
@@ -289,6 +295,7 @@ export const mockData: Fiche[] = [
   },
   {
     id: 'vanille-madagascar--atelier-givre',
+    score_rattachement: 3.9,
     signal: {
       titre:
         'Mauvaise récolte à Madagascar : le prix de la vanille naturelle s’envole',
@@ -341,6 +348,7 @@ export const mockData: Fiche[] = [
   },
   {
     id: 'vanille-madagascar--douce-manufacture',
+    score_rattachement: 2.7,
     signal: {
       titre:
         'Mauvaise récolte à Madagascar : le prix de la vanille naturelle s’envole',
@@ -392,6 +400,7 @@ export const mockData: Fiche[] = [
   },
   {
     id: 'boissons-peu-sucrees--source-claire',
+    score_rattachement: 3.5,
     signal: {
       titre: 'Les boissons peu sucrées gagnent du terrain en Europe',
       media: 'boissons-info.example',
@@ -442,6 +451,7 @@ export const mockData: Fiche[] = [
   },
   {
     id: 'rachat-soins-naturels--brume-sel',
+    score_rattachement: 4,
     signal: {
       titre: 'Un groupe européen rachète une marque de soins naturels',
       media: 'fusions-beaute.example',

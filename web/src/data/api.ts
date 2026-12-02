@@ -111,6 +111,11 @@ export function analyzeArticle(
   return attendre({ statut: issueSimulee }, 4000);
 }
 
+/** Identifiant de l'entreprise d'une fiche : partie après « -- » dans l'id. */
+export function entrepriseId(fiche: Fiche): string {
+  return fiche.id.split('--')[1] ?? fiche.id;
+}
+
 /** Identifiant de l'actualité d'une fiche : partie avant « -- » dans l'id. */
 export function actualiteId(fiche: Fiche): string {
   return fiche.id.split('--')[0];
