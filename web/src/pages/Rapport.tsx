@@ -5,7 +5,7 @@ import { Pertinence } from '../components/Pertinence';
 import {
   RelatedCompaniesOrbit,
   type RelatedCompany,
-} from '../components/RelatedCompaniesOrbit';
+} from '../components/orbite/RelatedCompaniesOrbit';
 import { TicketOpportunite } from '../components/TicketOpportunite';
 import {
   actualiteId,
