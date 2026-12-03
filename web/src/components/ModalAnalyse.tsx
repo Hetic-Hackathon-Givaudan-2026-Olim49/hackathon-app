@@ -1,12 +1,6 @@
 import { useEffect, useState } from 'react';
-import {
-  analyzeArticle,
-  SOURCE_DONNEES,
-  type ResultatAnalyse,
-} from '../data/api';
+import { analyzeArticle, type ResultatAnalyse } from '../data/api';
 import { IconeCheck } from './Icones';
-
-type Issue = ResultatAnalyse['statut'];
 
 const ETAPES = ['Collecter', 'Filtrer', 'Analyser', 'Rapprocher', 'Proposer'];
 const DUREE_ETAPE_MS = 800;
@@ -19,7 +13,6 @@ export function ModalAnalyse({
   onCree: (actualiteId: string) => void;
 }) {
   const [url, setUrl] = useState('');
-  const [issue, setIssue] = useState<Issue>('cree');
   const [etape, setEtape] = useState(-1);
   const [resultat, setResultat] = useState<ResultatAnalyse | null>(null);
 
@@ -36,7 +29,7 @@ export function ModalAnalyse({
   const lancer = () => {
     setResultat(null);
     setEtape(0);
-    analyzeArticle(url.trim(), issue)
+    analyzeArticle(url.trim())
       .then(setResultat)
       .catch(() => setResultat({ statut: 'inaccessible' }));
   };
@@ -79,19 +72,6 @@ export function ModalAnalyse({
                 autoFocus
               />
             </label>
-            {SOURCE_DONNEES === 'demo' && (
-              <label>
-                Issue de démonstration
-                <select
-                  value={issue}
-                  onChange={(e) => setIssue(e.target.value as Issue)}
-                >
-                  <option value="cree">Rapport créé</option>
-                  <option value="hors_ciblage">Hors ciblage</option>
-                  <option value="inaccessible">Article inaccessible</option>
-                </select>
-              </label>
-            )}
             <button
               className="button primary"
               disabled={!url.trim()}

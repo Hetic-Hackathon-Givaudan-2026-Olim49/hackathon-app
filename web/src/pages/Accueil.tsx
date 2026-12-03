@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { BandeauDemo } from '../components/BandeauDemo';
 import { ChoixCiblage } from '../components/ChoixCiblage';
 import { IconeCheck } from '../components/Icones';
 import {
@@ -29,7 +28,6 @@ export function Accueil({
 
   return (
     <main className="profile-screen screen-enter">
-      <BandeauDemo />
       <div className="profile-heading">
         <span className="eyebrow">Veille commerciale augmentée</span>
         <h1>Givaudan Match</h1>
