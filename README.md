@@ -53,7 +53,12 @@ Le front-end est une application React (voir `docs/adr/0004-utiliser-react-pour-
 - `/historique` : opportunités retenues et notes ;
 - `/legacy` : ancienne page de questions, conservée telle quelle.
 
-Les écrans utilisent pour l'instant des données de démonstration (`web/src/data/mockData.ts`). Tout l'accès aux données passe par `web/src/data/api.ts`. L'historique et les notes sont stockés dans le navigateur (localStorage).
+Les écrans lisent les données de l'API Data « Veille par impact » (équipe Data/IA), relayée par notre API sous `/api/veille`. Il n'y a pas de données statiques : si l'API ou l'API Data ne répondent pas, les écrans affichent un message d'erreur. Tout l'accès aux données passe par `web/src/data/api.ts`. L'historique et les notes sont stockés dans le navigateur (localStorage).
+
+Variables à définir :
+
+- API : `DATA_API_URL`, l'URL de l'API Data (voir `api/.env.example`) ;
+- front : `VITE_API_URL`, l'URL de notre API quand le front est servi à part, comme sur Render (voir `web/.env.example`). Elle est lue au build : la modifier impose de redéployer le front.
 
 Sur Render, les URL comme `/rapports/:id` nécessitent une règle de réécriture `/*` vers `/index.html`.
 

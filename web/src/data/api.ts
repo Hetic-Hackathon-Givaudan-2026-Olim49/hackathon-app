@@ -1,9 +1,7 @@
 // Seul point d'accès aux données pour les écrans.
-// Deux sources, choisies au build par VITE_DONNEES :
-// - « demo » (défaut) : jeu de démonstration (mockData.ts), aucun appel réseau ;
-// - « api » : API Data « Veille par impact », via le relais /api/veille de notre API.
+// Source unique : l'API Data « Veille par impact », via le relais /api/veille de notre API.
+// Aucune donnée statique : si l'API ne répond pas, les écrans affichent une erreur.
 
-import { mockData } from './mockData';
 import type { Division, Famille, Fiche, TypeOpportunite } from './types';
 import {
   analyser,
@@ -16,9 +14,6 @@ import {
   versFiche,
   type ProfilCiblageEntree,
 } from './veille';
-
-export const SOURCE_DONNEES: 'api' | 'demo' =
-  import.meta.env.VITE_DONNEES === 'api' ? 'api' : 'demo';
 
 export type CodePays = 'FR' | 'DE' | 'ES' | 'IT';
 
@@ -47,26 +42,14 @@ export type ResultatAnalyse =
   | { statut: 'hors_ciblage' }
   | { statut: 'inaccessible' };
 
-// Délai simulé, pour que les écrans gèrent déjà le chargement
-const LATENCE_MS = 450;
-
-function attendre<T>(valeur: T, delai = LATENCE_MS): Promise<T> {
-  return new Promise((resolve) =>
-    window.setTimeout(() => resolve(valeur), delai),
-  );
-}
-
 /** Pays (profils commerciaux) proposés sur l'écran d'accueil. */
 export function getProfiles(): Promise<Profil[]> {
-  return attendre(
-    [
-      { code: 'FR', nom: 'France' },
-      { code: 'DE', nom: 'Allemagne' },
-      { code: 'ES', nom: 'Espagne' },
-      { code: 'IT', nom: 'Italie' },
-    ],
-    0,
-  );
+  return Promise.resolve([
+    { code: 'FR', nom: 'France' },
+    { code: 'DE', nom: 'Allemagne' },
+    { code: 'ES', nom: 'Espagne' },
+    { code: 'IT', nom: 'Italie' },
+  ]);
 }
 
 // ---- Profil de ciblage côté API ----
@@ -126,42 +109,21 @@ export async function getReport(
   pays: CodePays,
   ciblage: Ciblage,
 ): Promise<Rapport> {
-  if (SOURCE_DONNEES === 'api') {
-    profilCourant = await profilPour(ciblage);
-    const rapport = await lireRapport(profilCourant);
-    // L'API filtre par ciblage ; le pays reste filtré ici (absent du profil).
-    // Une entreprise sans pays connu reste affichée plutôt que masquée.
-    const fiches = rapport.fiches
-      .map(versFiche)
-      .filter(
-        ({ entreprise }) =>
-          entreprise.pays.length === 0 || entreprise.pays.includes(pays),
-      );
-    return {
-      mode: rapport.mode,
-      fiches,
-      enAttente: rapport.articles_en_attente,
-    };
-  }
-
-  const fiches = mockData.filter((fiche) => {
-    const dansPays = fiche.entreprise.pays.includes(pays);
-    const dansFamille =
-      ciblage.familles.length === 0 ||
-      (fiche.famille !== null && ciblage.familles.includes(fiche.famille));
-    const dansType =
-      ciblage.types.length === 0 ||
-      ciblage.types.some((type) => type === fiche.opportunite.type_opportunite);
-    const dansDivision =
-      ciblage.divisions.length === 0 ||
-      ciblage.divisions.some(
-        (division) => division === fiche.opportunite.division_givaudan,
-      );
-    return dansPays && dansFamille && dansType && dansDivision;
-  });
-
-  // Comme le prototype : deux nouvelles simulées en cours d'analyse
-  return attendre({ mode: 'demo', fiches, enAttente: 2 });
+  profilCourant = await profilPour(ciblage);
+  const rapport = await lireRapport(profilCourant);
+  // L'API filtre par ciblage ; le pays reste filtré ici (absent du profil).
+  // Une entreprise sans pays connu reste affichée plutôt que masquée.
+  const fiches = rapport.fiches
+    .map(versFiche)
+    .filter(
+      ({ entreprise }) =>
+        entreprise.pays.length === 0 || entreprise.pays.includes(pays),
+    );
+  return {
+    mode: rapport.mode,
+    fiches,
+    enAttente: rapport.articles_en_attente,
+  };
 }
 
 /**
@@ -172,15 +134,10 @@ export async function sendFeedback(
   ficheId: string,
   decision: Decision,
 ): Promise<void> {
-  if (SOURCE_DONNEES === 'api') {
-    await envoyerAvis(ficheId, {
-      utile: decision === 'retenue',
-      profil_id: profilCourant,
-    });
-    return;
-  }
-  console.info('[démo] sendFeedback', ficheId, decision);
-  return attendre(undefined, 0);
+  await envoyerAvis(ficheId, {
+    utile: decision === 'retenue',
+    profil_id: profilCourant,
+  });
 }
 
 /** Signale que deux fiches (d'articles différents) décrivent le même événement. */
@@ -188,48 +145,24 @@ export async function reportDuplicate(
   ficheId: string,
   autreFicheId: string,
 ): Promise<void> {
-  if (SOURCE_DONNEES === 'api') {
-    await signalerDoublon(ficheId, autreFicheId);
-    return;
-  }
-  console.info('[démo] reportDuplicate', ficheId, autreFicheId);
-  return attendre(undefined, 0);
+  await signalerDoublon(ficheId, autreFicheId);
 }
 
-/**
- * Analyse ponctuelle d'un article.
- * `issueSimulee` ne sert qu'au jeu de démonstration : il choisit le résultat renvoyé.
- */
-export async function analyzeArticle(
-  url: string,
-  issueSimulee: ResultatAnalyse['statut'] = 'cree',
-): Promise<ResultatAnalyse> {
-  if (SOURCE_DONNEES === 'api') {
-    try {
-      const reponse = await analyser(url);
-      const retenue =
-        reponse.filtre.retenue &&
-        reponse.filtre.visee !== false &&
-        reponse.fiches.length > 0;
-      return retenue
-        ? { statut: 'cree', actualiteId: reponse.actualite.id }
-        : { statut: 'hors_ciblage' };
-    } catch {
-      // 502 (page, LLM ou embeddings indisponibles), 404, 422
-      return { statut: 'inaccessible' };
-    }
+/** Analyse ponctuelle d'un article (jusqu'à quelques minutes). */
+export async function analyzeArticle(url: string): Promise<ResultatAnalyse> {
+  try {
+    const reponse = await analyser(url);
+    const retenue =
+      reponse.filtre.retenue &&
+      reponse.filtre.visee !== false &&
+      reponse.fiches.length > 0;
+    return retenue
+      ? { statut: 'cree', actualiteId: reponse.actualite.id }
+      : { statut: 'hors_ciblage' };
+  } catch {
+    // 502 (page, LLM ou embeddings indisponibles), 404, 422
+    return { statut: 'inaccessible' };
   }
-
-  console.info('[démo] analyzeArticle', url);
-
-  if (issueSimulee === 'cree') {
-    return attendre(
-      { statut: 'cree', actualiteId: actualiteId(mockData[0]) },
-      4000,
-    );
-  }
-
-  return attendre({ statut: issueSimulee }, 4000);
 }
 
 /** Identifiant de l'entreprise d'une fiche : partie après « -- » dans l'id. */
